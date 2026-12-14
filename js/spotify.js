@@ -164,11 +164,6 @@ var Spotify = (function () {
     // For you: needs the user-top-read and user-read-recently-played permissions.
     getTop:          function (type, range) { return request('GET',  '/me/top/' + type + '?time_range=' + range + '&limit=50'); },
     getRecent:       function ()            { return request('GET',  '/me/player/recently-played?limit=50'); },
-    // Record player: saved albums and their tracks (both cap limit at 50).
-    getSavedAlbums:  function (offset)      { return request('GET',  '/me/albums?limit=50&offset=' + (offset || 0)); },
-    getAlbumTracks:  function (id, offset)  {
-      return request('GET', '/albums/' + encodeURIComponent(id) + '/tracks?limit=50&offset=' + (offset || 0));
-    },
     setRepeat:       function (mode)        { return request('PUT',  '/me/player/repeat?state=' + mode); },
     setShuffle:      function (on, deviceId) {
       return request('PUT', '/me/player/shuffle?state=' + (on ? 'true' : 'false') +

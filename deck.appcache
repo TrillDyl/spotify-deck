@@ -1,12 +1,11 @@
 CACHE MANIFEST
-# Written by tools/stamp.js: 29f195f052
+# Written by tools/stamp.js: 887d41949d
 
 CACHE:
 ./
 index.html
 icon.png
 css/deck.css
-css/records.css
 js/version.js
 js/config.js
 js/log.js
@@ -15,7 +14,6 @@ js/spotify.js
 js/queue.js
 js/foryou.js
 js/browse.js
-js/records.js
 js/deck.js
 
 NETWORK:

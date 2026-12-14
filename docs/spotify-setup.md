@@ -23,12 +23,6 @@ Redirect URI in the same app settings. The trailing slash has to match exactly.
 
 Every push to `main` redeploys it within a minute or two.
 
-## Record player mode
-Turn off **Autoplay** in the Spotify app (Settings → Playback) on the device that plays the music,
-so a side ends in silence. If it's left on, the deck pauses the extra song as soon as it notices,
-but a second or two may play. (**Radio from this song** needs Autoplay on, so if you use both, leave
-it on.)
-
 ## For you
 Browse → **For you** has your top songs and artists, what you played lately, song radio, and the
 mixes Spotify makes for you.

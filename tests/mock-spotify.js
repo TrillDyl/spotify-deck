@@ -39,7 +39,7 @@
   function range(n, f) { var a = []; for (var i = 0; i < n; i++) a.push(f(i)); return a; }
 
   var M = window.MOCK = {
-    log: [], fail: DEAD ? function (m, p) { return p === 'token' ? { status: 400, body: { error: 'invalid_grant' } } : { status: 401 }; } : null, delay: 60, saved: {}, track: track, albumCount: 1000,
+    log: [], fail: DEAD ? function (m, p) { return p === 'token' ? { status: 400, body: { error: 'invalid_grant' } } : { status: 401 }; } : null, delay: 60, saved: {}, track: track,
     queue: range(20, function (i) { return track(100 + i); }),
     playlists: [
       { id: 'mine', uri: 'spotify:playlist:mine', name: 'Sunday Morning', owner: { id: 'me', display_name: 'Me' }, images: images(3), items: { total: 620 } },
@@ -120,11 +120,6 @@
       }), q);
       return found;
     }
-    if (path === '/me/albums') return page(range(M.albumCount, function (i) {
-      return { album: { id: 'al' + i, uri: 'spotify:album:al' + i, name: String.fromCharCode(65 + i * 7 % 26) + 'lbum ' + i, artists: [{ name: String.fromCharCode(65 + i % 26) + 'rtist' }],
-        release_date: '19' + (60 + i % 40), album_type: i % 11 ? 'album' : 'single', total_tracks: i % 11 ? 10 : 2, images: images(i) } };
-    }), q);
-    if (/^\/albums\//.test(path)) return page(range(10, function (i) { return track(i); }), q);
     return 404;
   }
   M.byUri = function (u) { var m = /t(\d+)$/.exec(u); return m ? track(Number(m[1])) : null; };

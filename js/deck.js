@@ -50,7 +50,7 @@
     progressAt: 0,       // Date.now() when progressMs was measured
     pausedSince: 0,
     quietSince: 0,       // nothing playing and nobody touching since then: poll less
-    wokeAt: 0,           // last tap on the idle clock, a sheet or the turntable
+    wokeAt: 0,           // last tap on the idle clock or a sheet
     endPolled: false,
     errors: 0,
     volume: null,        // 0–100, or null when the device can't change volume
@@ -80,7 +80,7 @@
     if (state.view === view) return;
     state.view = view;
     ['login', 'deck', 'idle'].forEach(function (s) { toggle($(s), 'hidden', s !== view); });
-    if (view === 'idle') { if (!pairing) closeSheets(); Records.closeShelf(); tickClock(true); }
+    if (view === 'idle') { if (!pairing) closeSheets(); tickClock(true); }
     if (view === 'deck') paint();
   }
 
@@ -91,8 +91,8 @@
     s = s || {};
     if (s.dim === undefined) s.dim = 0;
     if (s.idleDim === undefined) s.idleDim = 0;
-    if (s.mode !== 'record') s.mode = 'classic';
     delete s.theme;  // left over from when there were several layouts
+    delete s.mode;   // left over from the record player
     return s;
   }
   function saveSettings() {
@@ -117,18 +117,13 @@
   }
 
   // ---- layout ---------------------------------------------------------------
-  // Classic, or the record player (Settings → Mode), which js/records.js runs.
   function buildLayout() {
-    var record = settings.mode === 'record';
     var stage = $('deck');
     stage.innerHTML = '';
-    Records.unmount();
-    Records.closeShelf();
-    var root = document.importNode($(record ? 'tpl-turntable' : 'tpl-classic').content, true).firstElementChild;
+    var root = document.importNode($('tpl-classic').content, true).firstElementChild;
     stage.appendChild(root);
     layout = {
       root: root,
-      record: record,
       texts: list(root, '[data-t]'),
       progs: list(root, '[data-p]'),
       vols: list(root, '[data-v]'),
@@ -136,16 +131,12 @@
       arts: list(root, 'img[data-art]'),
       queueList: root.querySelector('[data-queue-list]')
     };
-    toggle(stage, 'is-record', record);
-    toggle($('bg0'), 'hidden', record);
-    toggle($('bg1'), 'hidden', record);
     setupVolumeControls(root);
     setupSeekControls(root);
     if (layout.queueList) setupQueueList(layout.queueList);
-    if (record) Records.mount(root);
     renderQueueList();
     paintArt();
-    if (!record) paintBackground(state.art.small);
+    paintBackground(state.art.small);
     paint();
     state.queueAt = 0;
     loadQueue();
@@ -230,7 +221,6 @@
     layout.progs.forEach(function (el) { meter(el, el.getAttribute('data-p'), r); });
     var vr = (state.volume || 0) / 100;
     layout.vols.forEach(function (el) { meter(el, el.getAttribute('data-v'), vr); });
-    if (layout.record) Records.paint();
   }
 
   function setImg(el, url) {
@@ -361,7 +351,6 @@
     var item = p && p.item, now = Date.now();
     if (p && p.device) useDevice(p.device.id);
     ForYou.see(p);
-    if (layout && layout.record) Records.onPlayer(p);
     if (layout && !state.jumping) toggle(layout.root, 'is-skipping', false);
     // Some things play without any details, like ads and the DJ talking.
     if (!item && p && p.is_playing) {
@@ -372,10 +361,8 @@
       state.item = null;
       state.playing = false;
       if (!state.quietSince) state.quietSince = now;
-      // The record player keeps its record on screen until the idle timeout, and a sheet someone
-      // is using stays up.
-      if (layout && layout.record) settle();
-      else if (!openSheetId || state.view !== 'deck') show('idle');
+      // A sheet someone is using stays up.
+      if (!openSheetId || state.view !== 'deck') show('idle');
       return;
     }
 
@@ -435,7 +422,7 @@
       small: images.length ? images[images.length - 1].url : ''
     };
     paintArt();
-    if (!layout || !layout.record) paintBackground(state.art.small);
+    paintBackground(state.art.small);
 
     // A song removed from Up next has come up: skip it.
     if (!state.jumping && DeckQueue.take(state.skip, item.uri)) {
@@ -949,8 +936,7 @@
     return e;
   }
 
-  // Covers in long lists load as they come near the screen and let go once they're far away, like
-  // the ones on the record shelf.
+  // Covers in long lists load as they come near the screen and let go once they're far away.
   function thumb(url, cls) {
     var img = el(url ? 'img' : 'span', 'row-art' + (cls ? ' ' + cls : ''));  // an img with no src gets an outline
     if (!url) return img;
@@ -1194,11 +1180,10 @@
     });
     $('login-btn').addEventListener('click', function () { DeckAuth.login(); });
 
-    // Tapping the idle clock brings back a paused track or the turntable, or opens Browse to
-    // start something.
+    // Tapping the idle clock brings back a paused track, or opens Browse to start something.
     $('idle').addEventListener('click', function () {
       pollSoon(0);
-      if (state.uri || layout.record) { state.wokeAt = Date.now(); show('deck'); }
+      if (state.uri) { state.wokeAt = Date.now(); show('deck'); }
       else Browse.open();
     });
 
@@ -1211,7 +1196,6 @@
         var key = this.getAttribute('data-setting'), raw = this.getAttribute('data-value');
         settings[key] = /^\d+$/.test(raw) ? Number(raw) : raw;
         saveSettings();
-        if (key === 'mode') buildLayout();
       });
     });
     $('devices-btn').addEventListener('click', function () { openDevices(); });
@@ -1247,17 +1231,6 @@
       openDevices: openDevices,
       useDevice: useDevice,
       progressMs: function () { return ratio() * state.durationMs; }
-    });
-    Records.init({
-      state: state,
-      toast: toast,
-      actionError: actionError,
-      command: command,
-      afterAction: afterAction,
-      isNoDevice: isNoDevice,
-      openDevices: openDevices,
-      useDevice: useDevice,
-      wake: function () { state.wokeAt = Date.now(); }  // using the turntable holds off the idle clock
     });
     buildLayout();
     setInterval(tick, 1000);

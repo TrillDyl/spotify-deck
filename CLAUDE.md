@@ -31,17 +31,6 @@ Home Screen and later hard-locked as a kiosk.
   IDs starting `37i9dQZ`, in `deck.mixes`), names them from Spotify's public oEmbed lookup, and plays
   them by `context_uri`
 - **New playlist**: from Browse (opens it, empty) or from the picker (adds the song). Private
-- **Record player mode** (Settings → Mode): a shelf of saved albums (`GET /me/albums`), shown
-  as covers face-out (the default) or as spines, with a search box, sorting and an A–Z rail.
-  Cover images load only near the screen and unload when far away, to fit the iPad's 1 GB RAM.
-  Then a sleeve with the record sliding out and each side listed, and a turntable whose panel
-  shows the cover. Albums split into sides by disc and length (7" for
-  short singles). A side plays as a `uris` list with shuffle and repeat off. Sound only plays
-  with the platter on (Start/Stop) and the needle down; the tonearm is the only way to change
-  songs. The shelf is built 60 albums at a time and emptied on close. A side ends in the run-out
-  groove (manual arm), and Flip needs the arm at rest. If
-  Autoplay starts a song after the side, the deck pauses it. Code: `js/records.js`,
-  `css/records.css`
 - Update on its own when the track changes, with no user action
 - Idle state when nothing is playing: a dimmed clock, never a blank page or an error
 
@@ -191,8 +180,6 @@ js/queue.js         Up next: parsing it and hiding removed songs
 js/foryou.js        For you's data: remembered mixes, top songs and artists, recent plays
 js/browse.js        Browse, For you, a playlist's songs, search, the picker, new playlists
 js/deck.js          polling loop, layout, controls, sheets, long-press settings, diagnostics
-js/records.js       record player mode: shelf, sleeve, sides, turntable and tonearm
-css/records.css     record player styles (turntable drawn at 1024×768 and scaled)
 deck.appcache       files the iPad keeps for offline use; written by tools/stamp.js
 tools/stamp.js      run before committing a change to the deck
 tests/              node --test tests/*.test.js; mock.html is the deck with a fake Spotify
