@@ -33,7 +33,7 @@ var DECK_CONFIG = {
   TIMER_MINUTE_MS: 60000,              // a minute on the focus timer (tests/mock.html?fast makes it 1 s)
 
   // Google Calendar, for Plan. A "Web application" client in the calendar-api-for-deck project.
-  GOOGLE_CLIENT_ID: '936929707703-itqttjm3bsf66l7c85o68i1vr7fcbi2u.apps.googleusercontent.com',
+  GOOGLE_CLIENT_ID: '936929707703-99led25pf6vif67bdj1rfs2vlpaum5f3.apps.googleusercontent.com',
   GOOGLE_SCOPES: [
     'https://www.googleapis.com/auth/calendar.app.created',         // the Deck calendar and its blocks
     'https://www.googleapis.com/auth/calendar.events.readonly',     // events on the other calendars
