@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<!-- The privacy policy Google asks for before the Deck's Google login can be "In production".
+     Linked from the Google Cloud consent screen (docs/google-setup.md). Not part of the deck itself. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deck: privacy policy</title>
+  <style>
+    body { font: 17px/1.6 -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; max-width: 720px; margin: 48px auto; padding: 0 20px; color: #1a1a1a; }
+    h1 { font-size: 30px; margin-bottom: 4px; }
+    h2 { font-size: 20px; margin-top: 32px; }
+    .updated { color: #666; margin-top: 0; }
+  </style>
+</head>
+<body>
+  <h1>Deck: privacy policy</h1>
+  <p class="updated">Last updated December 14, 2026</p>
+
+  <p>Deck is a personal, open-source dashboard for an iPad: it shows and controls Spotify playback,
+    shows a time-blocking plan from Google Calendar, and runs a focus timer. It is made by one person
+    for their own use. Its source code is public at
+    <a href="https://github.com/TrillDyl/spotify-deck">github.com/TrillDyl/spotify-deck</a>.</p>
+
+  <h2>No server, no tracking</h2>
+  <p>Deck is a web page that runs entirely in your browser. It has no server of its own, no
+    accounts, no analytics, no advertising and no cookies. Its developer never receives any of your
+    data.</p>
+
+  <h2>What it accesses, and why</h2>
+  <ul>
+    <li><b>Spotify:</b> what's playing, your playlists and library, so it can show and control
+      playback, add songs to playlists and save songs you like.</li>
+    <li><b>Google Calendar:</b> your calendar list and events, so it can show your day. It creates
+      one calendar of its own ("Deck") for time blocks, and only changes events in that calendar.</li>
+  </ul>
+  <p>Your browser talks directly to Spotify and Google. Nothing passes through anyone else.</p>
+
+  <h2>What is stored, and where</h2>
+  <p>The login tokens from Spotify and Google, your settings, and a log of your focus sessions are
+    stored only in your browser's local storage on your own device. When you log in on a computer
+    and send the login to the iPad, it goes directly between your two devices through a QR code you
+    scan. Calendar events are kept on the device for a short time so the page works offline.</p>
+
+  <h2>Sharing</h2>
+  <p>Deck does not sell, share or transfer your data to anyone. Data from Google is used only to show
+    and edit your own calendar in Deck, and is never used for advertising or to train AI models.</p>
+  <p>Deck's use and transfer of information received from Google APIs adheres to the
+    <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
+    including the Limited Use requirements.</p>
+
+  <h2>Removing your data</h2>
+  <p>Logging out in Deck's settings deletes the logins stored on that device. Clearing the site's data
+    in your browser (or deleting Deck from the iPad's Home Screen) deletes everything Deck stored there. You can also revoke Deck's access at any time: for Google at
+    <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>, and for
+    Spotify under Manage apps in your Spotify account.</p>
+
+  <h2>Contact</h2>
+  <p>Questions: open an issue at
+    <a href="https://github.com/TrillDyl/spotify-deck/issues">github.com/TrillDyl/spotify-deck/issues</a>.</p>
+</body>
+</html>
