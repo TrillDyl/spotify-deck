@@ -345,6 +345,8 @@ var DeckAuth = (function () {
     isLoggedIn: isLoggedIn,
     loginExpiresAt: loginExpiresAt,
     logout: logout,
+    // PKCE pieces, shared with the Google login (js/google.js)
+    pkce: { randomBytes: randomBytes, base64url: base64url, asciiBytes: asciiBytes, sha256: sha256, formBody: formBody },
     _sha256js: sha256js  // for the tests
   };
 })();

@@ -1,0 +1,216 @@
+/* Plan mode: the timeline on the left, now / next on the right (js/plan.js).
+   Blocks are tinted bands; other calendars' events are solid cards drawn ON TOP of the blocks they
+   fall in, inset by their overlap depth (never side by side). Hour lines are one gradient. */
+#plan { -webkit-align-items: stretch; align-items: stretch; }
+.p-wrap {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  display: -webkit-flex; display: flex; padding: 3vmin 3vmin 13vmin;
+  --hh: 8.6vmin;  /* one hour */
+}
+.p-main { -webkit-flex: 1; flex: 1; min-width: 0; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+
+/* ---- header ---- */
+.p-head { -webkit-flex: none; flex: none; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; padding: 0 0 2vmin 1vmin; }
+.p-date { -webkit-flex: 1; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-date b { display: block; font-size: 4.2vmin; font-weight: 700; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-date span { display: block; font-size: 2.3vmin; opacity: 0.55; margin-top: 0.3vmin; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-nav { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-left: 1vmin; -webkit-flex: none; flex: none; }
+.p-arrow { width: 6.6vmin; height: 7.4vmin; border-radius: 50%; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
+.p-arrow svg { width: 4.6vmin; height: 4.6vmin; fill: currentColor; }
+.p-arrow:active, .p-todaybtn:active { background: rgba(255, 255, 255, 0.14); }
+.p-todaybtn { font-size: 2.4vmin; font-weight: 600; padding: 1.7vmin 2vmin; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.25); margin: 0 0.6vmin; }
+.p-todaybtn.on { border-color: transparent; opacity: 0.45; }
+.p-views { margin-left: 1.4vmin; -webkit-flex: none; flex: none; }
+.p-views button { padding: 1.6vmin 1.9vmin; font-size: 2.4vmin; }
+
+/* ---- day names and all-day events ---- */
+.p-daysrow { -webkit-flex: none; flex: none; display: -webkit-flex; display: flex; }
+.p-gutter { width: 7vmin; -webkit-flex: none; flex: none; }
+.p-days { -webkit-flex: 1; flex: 1; min-width: 0; display: -webkit-flex; display: flex; padding-bottom: 1vmin; }
+.p-day { -webkit-flex: 1; flex: 1; min-width: 0; padding: 0 0.4vmin; }
+.p-day-head { text-align: center; padding-bottom: 0.6vmin; }
+.p-day-name { display: block; font-size: 1.8vmin; text-transform: uppercase; letter-spacing: 0.2vmin; opacity: 0.5; }
+.p-day-num { display: inline-block; font-size: 3vmin; width: 5.4vmin; height: 5.4vmin; line-height: 5.4vmin; border-radius: 50%; margin-top: 0.3vmin; }
+.p-day-head.today .p-day-num { background: #ff7a59; color: #000; }
+.p-allday {
+  font-size: 2vmin; font-weight: 600; padding: 0.7vmin 1.2vmin; border-radius: 0.8vmin; margin-top: 0.5vmin;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.p-allday.more { background: rgba(255, 255, 255, 0.08); opacity: 0.7; }
+
+/* ---- the timeline ---- */
+.p-scroll { -webkit-flex: 1; flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.p-grid { position: relative; height: 206.4vmin; height: calc(24 * var(--hh)); display: -webkit-flex; display: flex; }
+.p-hours { position: relative; width: 7vmin; -webkit-flex: none; flex: none; }
+.p-hour {
+  position: absolute; right: 1.2vmin; font-size: 1.8vmin; opacity: 0.45; white-space: nowrap;
+  -webkit-transform: translateY(-50%); transform: translateY(-50%);
+}
+.p-cols {
+  position: relative; -webkit-flex: 1; flex: 1; min-width: 0; display: -webkit-flex; display: flex;
+  background-image: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.09) 0, rgba(255, 255, 255, 0.09) 1px, transparent 1px, transparent 8.6vmin);
+  background-image: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.09) 0, rgba(255, 255, 255, 0.09) 1px, transparent 1px, transparent var(--hh));
+}
+.p-col { position: relative; -webkit-flex: 1; flex: 1; min-width: 0; border-left: 1px solid rgba(255, 255, 255, 0.07); }
+.p-col.today { background: rgba(255, 122, 89, 0.04); }
+.p-wrap[data-days="1"] .p-col.today { background: none; }
+
+.p-item {
+  position: absolute; right: 0.5vmin; border-radius: 1vmin; overflow: hidden; color: #fff;
+  padding: 0.7vmin 1.1vmin; min-height: 3vmin;
+}
+.p-block { border-left: 0.7vmin solid #039be5; }
+.p-event {
+  margin-left: 0.5vmin;
+  box-shadow: 0 0 0 1px rgba(11, 11, 14, 0.9), 0 0.8vmin 2vmin rgba(0, 0, 0, 0.45);
+}
+.p-item-text { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; min-width: 0; }
+.p-item-title { font-size: 2.2vmin; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-item-time, .p-item-focus { font-size: 1.8vmin; opacity: 0.75; margin-top: 0.2vmin; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.short { padding-top: 0.3vmin; padding-bottom: 0; }
+.short .p-item-text { -webkit-flex-direction: row; flex-direction: row; -webkit-align-items: baseline; align-items: baseline; }
+.short .p-item-time { margin: 0 0 0 1vmin; }
+.short .p-item-focus { display: none; }
+.p-wrap[data-days="7"] .p-item-time, .p-wrap[data-days="7"] .short .p-item-time { display: none; }
+.p-wrap[data-days="7"] .p-item-title { font-size: 1.9vmin; }
+.p-item-bar {
+  position: absolute; left: 0; bottom: 0; width: 100%; height: 0.6vmin;
+  -webkit-transform-origin: 0 50%; transform-origin: 0 50%;
+}
+/* Drag the bottom edge to change a block's length. The grip shows; the touch area is taller. */
+.p-handle { position: absolute; left: 0; right: 0; bottom: 0; height: 3vmin; }
+.p-handle:after {
+  content: ''; position: absolute; left: 50%; bottom: 0.8vmin; width: 5vmin; height: 0.5vmin; margin-left: -2.5vmin;
+  border-radius: 1vmin; background: rgba(255, 255, 255, 0.45);
+}
+.short .p-handle:after { display: none; }
+.unsent { opacity: 0.75; }
+.focusing { box-shadow: inset 0 0 0 0.35vmin #ff7a59; }
+.lifted { overflow: visible; box-shadow: 0 1.6vmin 4vmin rgba(0, 0, 0, 0.6); }
+.p-ghost { border-style: dashed; }
+.p-drag-time {
+  position: absolute; left: 0; top: -4.6vmin; z-index: 2; white-space: nowrap;
+  background: #fff; color: #000; font-size: 2.1vmin; font-weight: 700; padding: 0.8vmin 1.6vmin; border-radius: 999px;
+  box-shadow: 0 0.6vmin 1.6vmin rgba(0, 0, 0, 0.4);
+}
+.p-cols.dragging .p-item:not(.lifted) { opacity: 0.6; }
+.p-nowline { position: absolute; left: 0; right: 0; height: 0.4vmin; margin-top: -0.2vmin; background: #ff7a59; z-index: 40; pointer-events: none; }
+.p-nowline:before { content: ''; position: absolute; left: -1vmin; top: -0.8vmin; width: 2vmin; height: 2vmin; border-radius: 50%; background: #ff7a59; }
+
+/* ---- side panel ---- */
+/* The chips stack above the side panel here, so they never cover the header. */
+body[data-view="plan"] .chips { right: 3vmin; -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: flex-end; align-items: flex-end; }
+body[data-view="plan"] .chip { margin: 0 0 1.2vmin; }
+body[data-view="plan"] .chip-music { max-width: 31vw; }
+body[data-chips="0"] .p-side { padding-top: 0; }
+body[data-chips="2"] .p-side { padding-top: 20vmin; }
+.p-side {
+  width: 31vw; -webkit-flex: none; flex: none; margin-left: 3vmin; padding-top: 10.4vmin;
+  display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; overflow: hidden;
+}
+.p-card { background: rgba(255, 255, 255, 0.06); border-radius: 2vmin; padding: 2.4vmin 2.6vmin; margin-bottom: 1.8vmin; -webkit-flex: none; flex: none; }
+.p-kicker { font-size: 1.9vmin; font-weight: 700; text-transform: uppercase; letter-spacing: 0.25vmin; opacity: 0.5; }
+.p-card-title { font-size: 3.6vmin; font-weight: 700; margin-top: 0.8vmin; line-height: 1.2; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+.p-card-sub { font-size: 2.3vmin; opacity: 0.7; margin-top: 0.6vmin; }
+.p-card-extra { font-size: 2.1vmin; opacity: 0.6; margin-top: 1.2vmin; line-height: 1.35; }
+.p-card-extra:empty, .p-card-sub:empty { display: none; }
+.p-track { height: 0.8vmin; border-radius: 1vmin; background: rgba(255, 255, 255, 0.1); margin-top: 1.6vmin; overflow: hidden; }
+.p-track i { display: block; height: 100%; width: 100%; -webkit-transform-origin: 0 50%; transform-origin: 0 50%; transition: -webkit-transform 1s; transition: transform 1s; }
+.p-cta { display: block; width: 100%; margin-top: 2.2vmin; padding: 2.4vmin; font-size: 2.8vmin; font-weight: 700; background: #fff; color: #000; border-radius: 999px; }
+.p-cta:active { background: rgba(255, 255, 255, 0.75); }
+.p-nextcard:active { background: rgba(255, 255, 255, 0.12); }
+.p-dot { display: inline-block; width: 1.8vmin; height: 1.8vmin; border-radius: 50%; -webkit-flex: none; flex: none; margin-right: 1.2vmin; }
+.p-today { display: -webkit-flex; display: flex; }
+.p-today > div { -webkit-flex: 1; flex: 1; }
+.p-today b { display: block; font-size: 3.4vmin; margin-top: 0.6vmin; }
+.p-sync { font-size: 2vmin; opacity: 0.45; padding: 0 0.6vmin; line-height: 1.4; }
+
+/* ---- not connected ---- */
+.p-connect { max-width: 78vmin; margin: auto; text-align: center; padding-bottom: 8vmin; }
+.p-connect svg { width: 12vmin; height: 12vmin; fill: rgba(255, 255, 255, 0.35); margin: 0 auto; }
+.p-connect h2 { font-size: 5vmin; margin: 3vmin 0 0; }
+.p-connect p { font-size: 2.8vmin; line-height: 1.45; opacity: 0.65; margin: 2vmin 0 0; }
+.p-connect .fine { font-size: 2.2vmin; opacity: 0.45; }
+.pc-form { margin-top: 4vmin; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: center; align-items: center; }
+.pc-btn { margin-top: 3vmin; }
+
+/* Text fields: selectable (or iOS won't place a caret), and 16px or more so Safari doesn't zoom. */
+.p-input {
+  display: block; width: 100%; height: 9vmin; padding: 0 2.4vmin; margin: 0;
+  font: inherit; font-size: 22px; color: #fff; background: rgba(255, 255, 255, 0.1); border: 0; outline: none;
+  border-radius: 1.4vmin; -webkit-appearance: none; appearance: none;
+  -webkit-user-select: text; user-select: text;
+}
+.p-input::-webkit-input-placeholder { color: rgba(255, 255, 255, 0.4); }
+
+/* ---- the block sheet ---- */
+#pblock { top: 4vh; bottom: 4vh; left: 18vw; right: 18vw; }
+#pb-name { margin-top: 1.6vmin; }
+.p-presets { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: 1.6vmin 0 0.4vmin; }
+.p-preset {
+  margin: 0 1.2vmin 1.2vmin 0; padding: 1.5vmin 2.4vmin; font-size: 2.5vmin; border-radius: 999px; background: rgba(255, 255, 255, 0.08);
+  display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+}
+.p-preset.on { background: #fff; color: #000; }
+.p-step { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+.p-step button { width: 7vmin; height: 7vmin; border-radius: 50%; background: rgba(255, 255, 255, 0.1); font-size: 3.6vmin; }
+.p-step button:active { background: rgba(255, 255, 255, 0.22); }
+.p-step b { min-width: 17vmin; text-align: center; font-size: 3vmin; font-variant-numeric: tabular-nums; }
+.p-len { font-size: 2.3vmin; opacity: 0.5; margin-left: 1vmin; }
+#pblock .sheet-body { overflow-x: hidden; }
+#pblock .seg button { padding: 1.6vmin 2vmin; font-size: 2.5vmin; }
+.p-actions { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-top: 0.5vmin; }
+.p-actions .wide-btn { -webkit-flex: 1; flex: 1; width: auto; }
+.p-actions .wide-btn + .wide-btn { margin-left: 1.5vmin; }
+/* Add / Save sits in the header, always in reach above the keyboard. */
+.p-save { -webkit-flex: none; flex: none; padding: 1.8vmin 3.4vmin; margin-right: 1vmin; font-size: 2.7vmin; font-weight: 700; background: #fff; color: #000; border-radius: 999px; }
+.p-save:active { background: rgba(255, 255, 255, 0.75); }
+
+/* ---- the presets sheet ---- */
+#ppresets { left: 16vw; right: 16vw; }
+#ppresets .sheet-body { overflow-x: hidden; }
+.pp-list { list-style: none; margin: 1vmin 0 0; padding: 0; }
+.pp-row { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-bottom: 1.6vmin; }
+.pp-color {
+  -webkit-flex: none; flex: none; width: 9vmin; height: 9vmin; margin-right: 1.6vmin; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08); display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center;
+}
+.pp-color:active { background: rgba(255, 255, 255, 0.2); }
+.pp-color .p-dot { width: 4vmin; height: 4vmin; margin: 0; }
+.pp-name { -webkit-flex: 1; flex: 1; min-width: 0; width: auto; }
+.pp-sound {
+  -webkit-flex: none; flex: none; max-width: 26vmin; height: 9vmin; margin-left: 1.6vmin; padding: 0 2.4vmin; border-radius: 1.4vmin;
+  background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.8); font-size: 2.4vmin;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pp-sound:active { background: rgba(255, 255, 255, 0.2); }
+.pp-del { -webkit-flex: none; flex: none; margin-left: 0.6vmin; }
+.pp-del svg { width: 5vmin; height: 5vmin; fill: rgba(255, 255, 255, 0.5); }
+
+/* ---- an event from another calendar ---- */
+#pevent { top: 24vh; bottom: auto; }
+.pe-when { font-size: 3vmin; margin: 1vmin 0 0; }
+.pe-cal { font-size: 2.6vmin; opacity: 0.75; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin: 1.6vmin 0 0; }
+
+/* ---- the nudge: something starts in 2 minutes ---- */
+.nudge {
+  position: fixed; left: 50%; bottom: 13vmin; z-index: 19; max-width: 70vw;
+  -webkit-transform: translateX(-50%); transform: translateX(-50%);
+  display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+  background: rgba(44, 44, 50, 0.97); border-radius: 999px; padding: 1vmin 1vmin 1vmin 2.8vmin;
+  box-shadow: 0 1.2vmin 3vmin rgba(0, 0, 0, 0.5); font-size: 2.8vmin;
+}
+body[data-view="ambient"] .nudge { bottom: 6vmin; }
+.nudge-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.nudge-btn { margin-left: 2.4vmin; padding: 1.8vmin 3.4vmin; border-radius: 999px; background: #fff; color: #000; font-weight: 700; -webkit-flex: none; flex: none; }
+.nudge-x { width: 7.4vmin; height: 7.4vmin; margin-left: 0.6vmin; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; -webkit-flex: none; flex: none; }
+.nudge-x svg { width: 3.6vmin; height: 3.6vmin; fill: currentColor; opacity: 0.7; }
+body.has-nudge.in-mode .toast { bottom: 26vh; }
+@media (orientation: portrait) {
+  .p-wrap { -webkit-flex-direction: column; flex-direction: column; }
+  .p-side { width: auto; margin: 2vmin 0 0; padding-top: 0; -webkit-flex-direction: row; flex-direction: row; }
+  .p-side .p-card { -webkit-flex: 1; flex: 1; margin-right: 1.5vmin; }
+  .p-side .p-today, .p-side .p-sync { display: none; }
+  .p-head { padding-right: 34vmin; }
+}

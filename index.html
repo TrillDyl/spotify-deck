@@ -11,13 +11,14 @@
   <meta name="referrer" content="no-referrer">
   <!-- The login lives in this page's storage, so only run our own scripts (and the QR code maker)
        and only talk to Spotify. -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com; connect-src 'self' https://api.spotify.com https://accounts.spotify.com https://open.spotify.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com; connect-src 'self' https://api.spotify.com https://accounts.spotify.com https://open.spotify.com https://oauth2.googleapis.com https://www.googleapis.com; object-src 'none'; base-uri 'self'; form-action 'none'">
   <title>Deck</title>
   <link rel="apple-touch-icon" href="icon.png">
   <link rel="icon" href="icon.png">
   <link rel="stylesheet" href="css/deck.css">
   <link rel="stylesheet" href="css/shell.css">
   <link rel="stylesheet" href="css/focus.css">
+  <link rel="stylesheet" href="css/plan.css">
 </head>
 <body>
   <!-- Album-art background: two tiny canvases, scaled up and crossfaded -->
@@ -27,7 +28,7 @@
   <!-- First-run login (should only ever be seen once) -->
   <section id="login" class="screen hidden">
     <div class="login-box">
-      <h1>Spotify Deck</h1>
+      <h1>Deck</h1>
       <p id="login-msg" class="login-msg"></p>
       <button id="login-btn" class="big-btn">Connect Spotify</button>
       <p id="login-hint" class="fine login-hint hidden">Spotify's login page doesn't work on iOS 12,
@@ -54,13 +55,59 @@
     </div>
   </section>
 
-  <!-- Plan: time blocking on Google Calendar (not built yet: see docs/google-setup.md) -->
+  <!-- Plan: time blocking on Google Calendar (js/plan.js). Meetings are drawn on top of the
+       blocks they fall in, never beside them. -->
   <section id="plan" class="screen mode-screen hidden">
-    <div class="plan-soon">
+    <div id="p-wrap" class="p-wrap" data-days="1">
+      <div class="p-main">
+        <div class="p-head">
+          <div class="p-date"><b id="p-title"></b><span id="p-sub"></span></div>
+          <div class="p-nav">
+            <button class="p-arrow" data-pnav="-1" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+            <button id="p-today" class="p-todaybtn" data-pnav="0">Today</button>
+            <button class="p-arrow" data-pnav="1" aria-label="Forward"><svg viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
+          </div>
+          <span class="seg p-views"><button data-pdays="1">Day</button><button data-pdays="3">3 days</button><button data-pdays="7">Week</button></span>
+        </div>
+        <div class="p-daysrow"><div class="p-gutter"></div><div id="p-days" class="p-days"></div></div>
+        <div id="p-scroll" class="p-scroll scroll">
+          <div id="p-grid" class="p-grid">
+            <div id="p-hours" class="p-hours"></div>
+            <div id="p-cols" class="p-cols"></div>
+          </div>
+        </div>
+      </div>
+      <aside class="p-side">
+        <div class="p-card p-nowcard">
+          <div id="p-now-kicker" class="p-kicker">Now</div>
+          <div id="p-now-title" class="p-card-title"></div>
+          <div id="p-now-sub" class="p-card-sub"></div>
+          <div id="p-now-track" class="p-track"><i id="p-now-bar"></i></div>
+          <div id="p-now-extra" class="p-card-extra"></div>
+          <button id="p-now-btn" class="p-cta">Plan a block</button>
+        </div>
+        <div id="p-next" class="p-card p-nextcard">
+          <div id="p-next-kicker" class="p-kicker">Next</div>
+          <div class="p-card-title"><i id="p-next-dot" class="p-dot"></i><span id="p-next-title"></span></div>
+          <div id="p-next-sub" class="p-card-sub"></div>
+        </div>
+        <div class="p-card p-today">
+          <div><span class="p-kicker">Planned today</span><b id="p-planned">0 min</b></div>
+          <div><span class="p-kicker">Focused</span><b id="p-focused">0 min</b></div>
+        </div>
+        <div id="p-sync" class="p-sync"></div>
+      </aside>
+    </div>
+    <div id="p-connect" class="p-connect hidden">
       <svg viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zM7 12h5v5H7z"/></svg>
-      <h2>Plan is on its way</h2>
-      <p>Time blocks from your Google Calendar will live here, with meetings drawn on top of the
-        blocks they fall in. Google needs a one-time setup first.</p>
+      <h2 id="pc-title">Connect Google Calendar</h2>
+      <p id="pc-text"></p>
+      <form id="pc-form" class="pc-form" action="#">
+        <input id="pc-secret" class="p-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button class="big-btn pc-btn" type="submit">Connect Google</button>
+      </form>
+      <p id="pc-fine" class="fine">The client secret is in the JSON file you downloaded from Google Cloud. It stays in
+        this browser and goes to the iPad inside the pairing code. It's never saved in the project.</p>
     </div>
   </section>
 
@@ -152,6 +199,14 @@
   </div>
   <div id="flash" class="flash"></div>
 
+  <!-- A block or meeting starts in 2 minutes (js/plan.js) -->
+  <div id="nudge" class="nudge hidden">
+    <i id="nudge-dot" class="p-dot"></i>
+    <span id="nudge-text" class="nudge-text"></span>
+    <button id="nudge-focus" class="nudge-btn">Focus</button>
+    <button id="nudge-close" class="nudge-x" aria-label="Dismiss"><svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+  </div>
+
   <!-- Screen dim (set in settings) -->
   <div id="dim" class="dim"></div>
   <div id="status" class="status hidden"></div>
@@ -227,7 +282,15 @@
           <button data-setting="idleDim" data-value="0">Dim</button><button data-setting="idleDim" data-value="1">Dimmer</button>
         </span>
       </div>
+      <div class="row">
+        <span class="row-label">Meeting starts</span>
+        <span class="seg">
+          <button data-setting="meetFade" data-value="0">Keep music</button><button data-setting="meetFade" data-value="1">Fade out</button>
+        </span>
+      </div>
       <button id="devices-btn" class="wide-btn">Choose device</button>
+      <button id="presets-btn" class="wide-btn">Block presets</button>
+      <button id="google-btn" class="wide-btn">Google Calendar</button>
       <button id="pair-btn" class="wide-btn">Send login to iPad</button>
       <button id="diag-btn" class="wide-btn">Diagnostics</button>
       <button id="reload-btn" class="wide-btn">Reload</button>
@@ -258,6 +321,71 @@
     </div>
   </div>
 
+  <!-- Plan: make or change a block (js/plan.js) -->
+  <!-- Plan: the block presets (js/plan.js) -->
+  <div id="ppresets" class="sheet hidden">
+    <div class="sheet-header">
+      <span>Block presets</span>
+      <button class="ctl sheet-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+    </div>
+    <div class="sheet-body scroll">
+      <ul id="pp-list" class="pp-list"></ul>
+      <div class="p-actions">
+        <button id="pp-add" class="wide-btn">Add a preset</button>
+        <button id="pp-reset" class="wide-btn">Back to the defaults</button>
+      </div>
+      <p class="fine">Tap a dot to change its colour. A preset’s soundtrack plays when you focus on a block made with it. Presets are kept on this device.</p>
+    </div>
+  </div>
+
+  <div id="pblock" class="sheet hidden">
+    <div class="sheet-header">
+      <span class="sheet-title"><span id="pb-head">New block</span><span id="pb-when" class="sheet-sub"></span></span>
+      <button id="pb-save" class="p-save">Add block</button>
+      <button class="ctl sheet-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+    </div>
+    <div class="sheet-body scroll">
+      <form id="pb-form" action="#"><input id="pb-name" class="p-input" type="text" maxlength="80" autocomplete="off"></form>
+      <div id="pb-presets" class="p-presets"></div>
+      <div class="row">
+        <span class="row-label">Starts</span>
+        <span class="p-step"><button data-pbstep="start:-15">−</button><b id="pb-start"></b><button data-pbstep="start:15">+</button></span>
+      </div>
+      <div class="row">
+        <span class="row-label">Ends <span id="pb-len" class="p-len"></span></span>
+        <span class="p-step"><button data-pbstep="end:-15">−</button><b id="pb-end"></b><button data-pbstep="end:15">+</button></span>
+      </div>
+      <div class="row">
+        <span class="row-label">Length</span>
+        <span class="seg"><button data-pblen="30">30 min</button><button data-pblen="60">1 h</button><button data-pblen="90">1½ h</button><button data-pblen="120">2 h</button></span>
+      </div>
+      <div id="pb-repeat-row" class="row">
+        <span class="row-label">Repeat</span>
+        <span class="seg"><button data-pbrep="">Never</button><button data-pbrep="weekdays">Weekdays</button><button data-pbrep="daily">Daily</button><button data-pbrep="weekly">Weekly</button></span>
+      </div>
+      <button id="pb-sound" class="wide-btn f-pick"><span>Soundtrack</span><span id="pb-soundval" class="f-pick-val"></span></button>
+      <p id="pb-recurring" class="fine"></p>
+      <div class="p-actions">
+        <button id="pb-delete" class="wide-btn danger">Delete block</button>
+        <button id="pb-focus" class="wide-btn">Focus now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Plan: an event from another calendar, read-only here -->
+  <div id="pevent" class="sheet hidden pevent">
+    <div class="sheet-header">
+      <span id="pe-title" class="sheet-title"></span>
+      <button class="ctl sheet-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+    </div>
+    <div class="sheet-body">
+      <p id="pe-when" class="pe-when"></p>
+      <p class="pe-cal"><i id="pe-dot" class="p-dot"></i><span id="pe-cal"></span></p>
+      <button id="pe-focus" class="wide-btn">Focus until it starts</button>
+      <p class="fine">From your Google Calendar. To change it, use Google Calendar on your phone or computer.</p>
+    </div>
+  </div>
+
   <!-- What went wrong lately: the iPad has no console -->
   <div id="diag" class="sheet hidden">
     <div class="sheet-header">
@@ -278,6 +406,7 @@
       <p class="fine">On the iPad, open the <b>Camera</b> app, point it at this code and tap the banner.
         In Safari, tap <b>Share → Add to Home Screen</b>, then open Deck from the Home Screen.
         This browser is now logged out. Close this when you're done.</p>
+      <p id="pair-google" class="fine"></p>
     </div>
   </div>
 
@@ -342,13 +471,18 @@
   <script src="js/config.js"></script>
   <script src="js/log.js"></script>
   <script src="js/auth.js"></script>
+  <script src="js/google.js"></script>
   <script src="js/spotify.js"></script>
+  <script src="js/gcal.js"></script>
   <script src="js/queue.js"></script>
   <script src="js/foryou.js"></script>
   <script src="js/browse.js"></script>
   <script src="js/timer.js"></script>
   <script src="js/shell.js"></script>
   <script src="js/focus.js"></script>
+  <script src="js/plan-layout.js"></script>
+  <script src="js/plan-store.js"></script>
+  <script src="js/plan.js"></script>
   <script src="js/deck.js"></script>
 </body>
 </html>

@@ -2,11 +2,11 @@
 
 A full-screen desk station for an old iPad, with three modes that work on their own and together:
 - **Music**: shows whatever Spotify is playing on Dylan's laptop or phone and controls it.
-- **Plan**: time blocking on Google Calendar. Not built yet; see "Plan" below.
+- **Plan**: time blocking on Google Calendar (see "Plan" below).
 - **Focus**: a focus timer that drives the music.
 
-No Bluetooth and no Spotify app on the iPad: it's a web page that talks to the Spotify Web API (and
-soon Google Calendar), saved to the iPad's Home Screen and later hard-locked as a kiosk.
+No Bluetooth and no Spotify app on the iPad: it's a web page that talks to the Spotify Web API and
+Google Calendar, saved to the iPad's Home Screen and later hard-locked as a kiosk.
 
 ## Modes (js/shell.js)
 - A pill at the bottom switches Music · Plan · Focus. It fades after 8 s untouched, and the
@@ -44,25 +44,56 @@ soon Google Calendar), saved to the iPad's Home Screen and later hard-locked as 
   - **The next round** brings the soundtrack back.
 - `tests/mock.html?fast` makes a timer minute last a second.
 
-## Plan (Google Calendar time blocking): not built yet
-Setup is in `docs/google-setup.md`. The design, agreed with Dylan:
-- Blocks live in a "Deck" calendar in Dylan's Google account. Other calendars show read-only.
+## Plan (Google Calendar time blocking; js/plan*.js, js/google.js, js/gcal.js)
+Setup is in `docs/google-setup.md`.
+- **Blocks** are events in a "Deck" calendar in Dylan's Google account, tagged
+  `extendedProperties.private.deck = '1'` (plus `deckPreset` and `deckSound`, a playlist as JSON).
+  Selected, non-hidden calendars (at most 10) show read-only on top. Declined events, cancelled ones
+  and working-location events are left out.
 - **Overlap rule (Dylan's requirement):** a meeting inside a bigger block (e.g. Deep work) is
   drawn **on top of** the block, inset a little. Items are never placed side by side in columns.
-- Login: a Google OAuth client of type **Web application** (project `calendar-api-for-deck`), with
-  PKCE and the redirect URIs `http://127.0.0.1:8888/` and `http://127.0.0.1:8888/tools/google-check.html`.
-  Only the Mac logs in; the QR pairing carries the Google token too. The consent screen must be
-  **In production**, or refresh tokens die after 7 days.
+  `PlanLayout.layoutDay` (pure, tested): blocks are the bottom layer, events the top; within a layer,
+  sort by start, longer first; depth = 1 + the deepest placed item it overlaps (max 4); inset =
+  depth × 7/10/14% for 1/3/7 days. A block's label moves below items covering its top (`labelAt`).
+- **Views:** Day, 3 days, Week (Monday first), kept in `deck.planDays`. A side panel shows Now
+  (with Focus on this), Next, and planned vs focused minutes today.
+- **Touch:** tap an empty slot to create (60 min, from the quarter hour), tap a block to edit, tap
+  an event for its details. Hold 300 ms on an empty slot and drag to draw; hold a block to move it;
+  drag its bottom handle to resize. Everything snaps to 15 min, with a live time bubble and
+  auto-scroll at the edges.
+- **Presets** (Settings → Block presets, kept per device in `deck.presets`, at most 8): a name, a
+  Google colour (tap the dot to cycle) and an optional soundtrack. The defaults are Deep work, Admin,
+  Meetings, Learning, Workout and Break. A new block takes its preset's soundtrack; Focus on a block
+  falls back to the preset's soundtrack if the block has none.
+- **Store** (`js/plan-store.js`): a cache in `deck.plan` and an outbox of edits in
+  `deck.plan.outbox`, so Plan works offline. Edits show at once and are sent one at a time with the
+  etag in `If-Match`. A 412 keeps Google's version and says so; network errors, 429 and 5xx back off
+  from 5 s doubling to 5 min. It syncs every 60 s in Plan or ambient, 5 min otherwise.
+- **Tie-ins:** Focus on a block counts down to the block's end, or **ends early at the first
+  meeting that starts inside it** ("until Standup at 10:30"), with the block's soundtrack. A
+  meeting's sheet has "Focus until it starts". A banner 2 minutes before a block or meeting
+  (`NUDGE_BEFORE_MS`) offers Focus for blocks. Blocks show the minutes focused on them, and the
+  ambient screen shows the current block and the next item.
+- **Meeting starts** (Settings, `settings.meetFade`, off by default): when a meeting from another
+  calendar starts and music is playing, the music fades out and pauses (`DeckMusic.fadeOut`), once
+  per meeting, and only within its first minute.
+- **Login:** a Google OAuth client of type **Web application** (project `calendar-api-for-deck`), with
+  PKCE. Redirect URIs: `http://127.0.0.1:8888/`, `http://127.0.0.1:8888/tools/google-check.html` and
+  `https://trilldyl.github.io/spotify-deck/` (the Mac pairs from there). Scopes:
+  `calendar.app.created`, `calendar.events.readonly`, `calendar.calendarlist.readonly`. The consent
+  screen must be **In production**, or refresh tokens die after 7 days.
 - **Google requires the client secret** on every code exchange and refresh ("client_secret is
   missing", checked Dec 14, 2026). It must **never be committed** (public repo; the "no secrets" test
-  guards js/). The Mac asks for it once, keeps it in localStorage, and the pairing QR carries it to
-  the iPad.
-- Google's token endpoint allows CORS (a fetch from http://127.0.0.1:8888 read its answer, Dec 14,
-  2026). Not yet checked from the GitHub Pages origin, whose CSP must add `https://oauth2.googleapis.com`
-  and `https://www.googleapis.com`.
-- **Gate:** `tools/google-check.html` checks that a page can refresh a Google login without a
-  server (CORS, and whether a secret is needed). Nothing for Plan gets built until Dylan has run
-  it and the result is known.
+  guards js/). The Mac asks for it once in Plan and keeps it in `deck.g.secret`.
+- **Pairing:** only the Mac logs in. The QR link adds `&g=<refresh token>&gs=<secret>` after the
+  Spotify part. Google's refresh tokens don't rotate, so the Mac stays connected. The iPad takes a
+  token once (`deck.g.pairUsed`) and never over a working login. `invalid_grant` marks the login
+  ended; the access token is used until it runs out.
+- Google's token endpoint allows CORS from `http://127.0.0.1:8888` (checked Dec 14, 2026). **Not yet
+  checked from the GitHub Pages origin.** The CSP allows `https://oauth2.googleapis.com` and
+  `https://www.googleapis.com`.
+- `tests/mock.html` fakes Google too (`tests/mock-google.js`, its log in `GMOCK.log`): `?nogoogle`
+  shows the connect screen, `?nudge` adds a meeting starting in under 2 minutes.
 
 ## What it must do
 - Show what's playing on **any** of the account's devices (Mac, iPhone, speakers): large album
@@ -165,8 +196,8 @@ Setup is in `docs/google-setup.md`. The design, agreed with Dylan:
   apps and would handle every poll. **Run `node tools/stamp.js` before committing a change to the
   deck**, or the iPad keeps the old version (a test checks this). Not yet checked on the iPad; if it
   doesn't work there, use a network-first service worker.
-- **CSP** in `index.html`: scripts from this site and cdnjs, connections to this site and Spotify
-  (the API, accounts, and open.spotify.com for oEmbed).
+- **CSP** in `index.html`: scripts from this site and cdnjs, connections to this site, Spotify
+  (the API, accounts, and open.spotify.com for oEmbed) and Google (oauth2 and www.googleapis.com).
 - **Hosting:**
   - Local dev: `./serve.sh` → `http://127.0.0.1:8888/`. Spotify requires the loopback **IP**,
     not `localhost`.
@@ -234,19 +265,25 @@ js/version.js       written by tools/stamp.js
 js/config.js        CLIENT_ID, polling and timeout settings (edit this)
 js/log.js           the last 30 errors, for Settings → Diagnostics
 js/auth.js          PKCE login, callback handling, token storage and refresh, QR pairing
+js/google.js        Google login: PKCE plus the secret, refresh, the Google half of pairing
 js/spotify.js       thin API wrapper: auth headers, 401 retry, 429 backoff
+js/gcal.js          thin Google Calendar wrapper: calendars and events
 js/queue.js         Up next: parsing it and hiding removed songs
 js/foryou.js        For you's data: remembered mixes, top songs and artists, recent plays
 js/browse.js        Browse, For you, a playlist's songs, search, the picker, new playlists
 js/timer.js         focus timer rules and the focus log (pure, tested)
 js/shell.js         modes, the Music · Plan · Focus switch, chips, ambient clock
 js/focus.js         Focus mode: timer screen, chime, music links
+js/plan-layout.js   the overlap layout, now/next, where focus on a block ends (pure, tested)
+js/plan-store.js    Plan's events: sync, cache, outbox of edits (tested)
+js/plan.js          Plan mode: timeline, gestures, block sheet, nudges
 js/deck.js          Music mode and the core: boot, polling, controls, sheets, settings, DeckMusic
-css/shell.css       the switch, chips, ambient lines, flash, "nothing playing", Plan placeholder
+css/shell.css       the switch, chips, ambient lines, flash, "nothing playing"
 css/focus.css       Focus mode
+css/plan.css        Plan mode
 deck.appcache       files the iPad keeps for offline use; written by tools/stamp.js
 tools/stamp.js      run before committing a change to the deck
-tests/              node --test tests/*.test.js; mock.html is the deck with a fake Spotify
+tests/              node --test tests/*.test.js; mock.html is the deck with a fake Spotify and Google
 docs/               setup and lockdown guides for Dylan (google-setup.md for Plan)
 tools/google-check.html  one-off check that Google login can refresh without a server
 serve.sh            local static server on 127.0.0.1:8888
@@ -277,9 +314,13 @@ checking on the iPad with real playback.
 6. [ ] Kiosk hardening (see requirements above), then lock down with Guided Access
 7. [x] Modes shell (Music · Plan · Focus, chips, ambient) and Focus mode (Dec 2026). Passes against
    `tests/mock.html`. The chime still needs checking on the iPad after a long wait
-8. [ ] Google gate: Dylan runs `tools/google-check.html` (docs/google-setup.md)
-9. [ ] Plan: Google login and sync, the day / 3-day / week timeline, blocks, touch create/move/resize
-10. [ ] Tie-ins: Focus on a block (ends early at a meeting inside it), next-up nudges, focus minutes on blocks
+8. [x] Google gate: login, refresh and the calendar list all passed from 127.0.0.1 (Dec 14, 2026)
+9. [x] Plan: Google login and sync, the day / 3-day / week timeline, blocks, touch create/move/resize
+   (Dec 2026). Passes against `tests/mock.html`. Still to check: connecting from GitHub Pages (CORS),
+   and touch feel on the iPad
+10. [x] Tie-ins: Focus on a block (ends early at a meeting inside it), next-up nudges, focus minutes
+    on blocks, Plan on the ambient screen, block presets in Settings, music fading when a meeting
+    starts
 
 ## Working with Dylan
 - He'll test on the real iPad. Big, obvious touch targets matter more than density.

@@ -78,6 +78,7 @@
   // Called by the shell when the screen changes.
   function onView(view) {
     if (view === 'ambient' && !pairing) closeSheets();
+    if (view === 'plan') Plan.render();
     if (view === 'music') paint();
     if (view === 'focus') Focus.render();
   }
@@ -89,6 +90,7 @@
     s = s || {};
     if (s.dim === undefined) s.dim = 0;
     if (s.idleDim === undefined) s.idleDim = 0;
+    if (s.meetFade === undefined) s.meetFade = 0;
     delete s.theme;  // left over from when there were several layouts
     delete s.mode;   // left over from the record player
     return s;
@@ -610,6 +612,7 @@
       if (ratio() >= 1 && state.playing && !state.endPolled) { state.endPolled = true; pollSoon(600); }
     }
     Focus.tick(now);
+    Plan.tick(now);
     Shell.tick(now);
     // Restart once a day while idle to clear any memory buildup in old Safari, and to switch to a
     // new version of the deck. Never in the middle of a focus session.
@@ -885,7 +888,7 @@
     Browse.onClose();
     toggle($('scrim'), 'hidden', true);
     clearTimeout(sheetTimer);
-    logoutArmed = pairArmed = false;
+    logoutArmed = pairArmed = googleArmed = false;
     $('logout-btn').textContent = 'Log out';
     $('pair-btn').textContent = 'Send login to iPad';
   }
@@ -987,6 +990,7 @@
       ? (expiryNote() ? expiryNote() + ' It ends around ' : 'Spotify will ask you to log in again around ') + day(expires) + '.'
       : '';
     applySettings();
+    paintGoogleBtn();
     openSheet('settings');
   }
 
@@ -1024,6 +1028,11 @@
       }).join(', ') : 'none' },
       { label: 'Offline copy', note: !appCache ? 'not supported' : hasOfflineCopy() ? (updateReady ? 'yes, update ready' : 'yes') : 'no' },
       { label: 'Login ends', note: expires ? day(expires) : 'unknown' },
+      { label: 'Google Calendar', note: (function () {
+        var g = Plan.status();
+        if (g.google !== 'ok') return g.google === 'ended' ? 'login ended' : 'not connected';
+        return 'synced ' + ago(g.syncedAt) + (g.pending ? ', ' + g.pending + ' waiting' : '') + (g.error ? ', ' + g.error : '');
+      })() },
       { label: 'Recent errors', cls: 'section' }
     ];
     var log = DeckLog.list().reverse();
@@ -1072,13 +1081,17 @@
     }
     // Only computers need the QR library, so it's loaded on demand rather than on the iPad.
     loadQrLib().then(function () {
+      var gPart = DeckGoogle.pairSuffix();
       var link = DeckAuth.handOff();
       if (!link) return toast('Log in here first');
+      link += gPart;
+      $('pair-google').textContent = gPart ? 'This code also carries your Google Calendar login.'
+        : 'Google Calendar isn’t connected here, so the iPad will show Plan without it.';
       stopped = true;
       openSheet('pairing');
       clearTimeout(sheetTimer);
       pairing = true;
-      new QRCode($('pair-qr'), { text: link, width: 320, height: 320, correctLevel: QRCode.CorrectLevel.L });
+      new QRCode($('pair-qr'), { text: link, width: gPart ? 400 : 320, height: gPart ? 400 : 320, correctLevel: QRCode.CorrectLevel.L });
       // Don't leave a login on screen indefinitely.
       sheetTimer = setTimeout(closeSheets, 5 * 60 * 1000);
     }, function () {
@@ -1170,6 +1183,33 @@
     });
     $('logout-btn').addEventListener('click', onLogout);
     $('pair-btn').addEventListener('click', onSendLogin);
+    $('google-btn').addEventListener('click', onGoogle);
+  }
+
+  // Settings → Google Calendar: connect (on the Mac, in Plan) or disconnect (two taps).
+  var googleArmed = false;
+  function paintGoogleBtn() {
+    var st = DeckGoogle.status();
+    $('google-btn').textContent = st === 'ok' ? 'Disconnect Google Calendar' : 'Connect Google Calendar';
+    toggle($('google-btn'), 'danger', st === 'ok');
+    // The iPad can't reach Google's login page: it gets Google from the Mac by pairing.
+    toggle($('google-btn'), 'hidden', st !== 'ok' && ON_IOS);
+  }
+  function onGoogle() {
+    if (DeckGoogle.status() !== 'ok') {
+      closeSheets();
+      Shell.setMode('plan');
+      return;
+    }
+    if (!googleArmed) {
+      googleArmed = true;
+      $('google-btn').textContent = 'Tap again to disconnect Google';
+      return;
+    }
+    DeckGoogle.logout();
+    PlanStore.clear();
+    closeSheets();
+    toast('Google Calendar disconnected');
   }
 
   // ---- for the other modes ----------------------------------------------------
@@ -1179,7 +1219,7 @@
     var t = Focus.chip();
     if (t) lines.push({ kind: 'timer', text: t.label + ' · ' + t.time });
     if (state.item && state.playing) lines.push({ kind: 'music', text: state.item.name + (textFor('artist') ? ' — ' + textFor('artist') : '') });
-    return lines;
+    return Plan.ambientLines().concat(lines);
   }
 
   function wait(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
@@ -1262,6 +1302,7 @@
         if (openSheetId) return true;
         if (view === 'music') return state.playing;
         if (view === 'focus') return Focus.running();
+        if (view === 'plan') return Plan.busy();
         return false;
       },
       chips: function () {
@@ -1273,6 +1314,8 @@
       ambientLines: ambientLines
     });
     Focus.init({ toast: toast, openSheet: openSheet });
+    Plan.init({ toast: toast, openSheet: openSheet, closeSheets: closeSheets, bumpSheetTimer: bumpSheetTimer, onIOS: ON_IOS,
+      setting: function (key) { return settings[key]; } });
     buildLayout();
     setInterval(tick, 1000);
 
@@ -1289,11 +1332,19 @@
       return;
     }
 
+    // Google's half of a pairing link first: Spotify's import clears the address.
+    DeckGoogle.importPairing();
+    var google = null;
     DeckAuth.importPairing().then(function (pairError) {
-      return DeckAuth.handleCallback().then(function (error) { return error || pairError; });
+      return DeckGoogle.handleCallback().then(function (g) {
+        google = g;
+        return DeckAuth.handleCallback();
+      }).then(function (error) { return error || pairError; });
     }).then(function (error) {
       if (error || !DeckAuth.isLoggedIn()) return showLogin(error || '');
+      if (google === 'connected') Shell.setMode('plan');
       Shell.wake();
+      if (google) toast(google === 'connected' ? 'Google Calendar connected' : google);
       poll();
     });
   }

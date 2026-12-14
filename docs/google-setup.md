@@ -42,12 +42,14 @@ This is free. It takes about 15 minutes, once.
 ## 3. The login client
 1. Go to **Clients** (or **Credentials → Create credentials → OAuth client ID**).
 2. Application type: **Web application**. Name: `Deck`.
-3. Under **Authorized redirect URIs**, add these two exactly (no trailing spaces):
+3. Under **Authorized redirect URIs**, add these three exactly (no trailing spaces):
    - `http://127.0.0.1:8888/tools/google-check.html`
    - `http://127.0.0.1:8888/`
+   - `https://trilldyl.github.io/spotify-deck/`
 
-   Only the Mac logs in to Google, and it does that from this local address, so the GitHub Pages
-   address isn't needed here. Leave **Authorized JavaScript origins** empty.
+   Only the Mac logs in to Google. The first two are for trying it locally. The last one is the
+   deck on GitHub Pages: you pair the iPad from there, so the Mac connects Google there too.
+   Leave **Authorized JavaScript origins** empty.
 4. Click **Create** (or **Save**). Changes can take a few minutes to apply.
 5. Download the JSON. It holds the **Client ID** and the **client secret**.
 
@@ -76,3 +78,31 @@ What the results mean:
   fallback is a tiny free relay (a Cloudflare Worker), or keeping blocks on the iPad only.
 - **"invalid_scope"** or a scope error: one of the scope names in step 2.5 has changed. Send the
   message to Claude.
+
+## 5. Connect the deck
+1. On the Mac, open https://trilldyl.github.io/spotify-deck/ (log in to Spotify first if it asks).
+2. Tap **Plan** at the bottom. Paste the client secret from the JSON file and click
+   **Connect Google**. Choose your account, get past the "hasn't verified" warning and allow access.
+   You come back to Plan, which makes a calendar called **Deck** in your Google account.
+   - Settings (hold the top-left corner) also has **Connect Google Calendar**.
+   - If Plan says it can't reach Google, the browser may be blocking Google from the GitHub Pages
+     address (this was only checked from `127.0.0.1`). Tell Claude what it says.
+3. Pair the iPad as usual (`kiosk-lockdown.md`, phase 1): **Send login to iPad** now carries the
+   Google login and the secret too, and the sheet says so under the code. Unlike Spotify, the Mac
+   stays connected to Google.
+
+The iPad never opens Google's login page. If Plan on the iPad ever says Google needs you again,
+connect on the Mac and pair again.
+
+## How Plan uses the calendar
+- **Blocks** (Deep work, Admin and so on) are events in the **Deck** calendar. Make, move and
+  change them on the iPad, or in Google Calendar on the laptop or phone: both show up everywhere.
+  Settings → **Block presets** changes the names, colours and soundtracks of the quick choices.
+- Your **other calendars** (the ones ticked in Google Calendar) show read-only on top of the blocks,
+  so a meeting inside Deep work sits over it, not beside it.
+- Settings → **Meeting starts → Fade out** fades out and pauses the music when a meeting begins.
+- Edits made without a connection wait on the iPad and go to Google when it's back. If the same
+  block was changed in Google meanwhile, Google's version wins and the deck says so.
+- **Disconnect** is in Settings. It forgets the login and the copy of the calendar on that device;
+  your calendar in Google isn't touched. To remove the deck's access completely, go to
+  https://myaccount.google.com/permissions and remove **Deck**.

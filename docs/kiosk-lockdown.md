@@ -36,7 +36,8 @@ The iPad has 1 GB of RAM, and anything running in the background slows the deck.
 ## Phase 1: lock it with Guided Access
 1. Get the deck onto the iPad, already logged in. Spotify's login page doesn't run in iOS 12
    Safari, so the login comes from your Mac:
-   1. On the Mac, open https://trilldyl.github.io/spotify-deck/ and **Connect Spotify**.
+   1. On the Mac, open https://trilldyl.github.io/spotify-deck/ and **Connect Spotify**. For Plan,
+      also go to **Plan** and connect Google Calendar (`google-setup.md`, step 5).
    2. Hold the top-left corner for 2 seconds → **Send login to iPad** → tap again. A QR code
       appears and the Mac logs itself out.
    3. On the iPad, open **Camera**, point it at the code and tap the Safari banner. The deck

@@ -100,6 +100,8 @@ var Shell = (function () {
     var c = api.chips();
     var timer = view !== 'focus' ? c.timer : null;
     var song = view !== 'music' ? c.music : null;
+    var n = String((timer ? 1 : 0) + (song ? 1 : 0));
+    if (document.body.getAttribute('data-chips') !== n) document.body.setAttribute('data-chips', n);  // Plan makes room
     toggle($('chip-timer'), 'hidden', !timer);
     if (timer) {
       $('chip-timer').setAttribute('data-phase', timer.phase);

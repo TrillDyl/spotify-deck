@@ -23,6 +23,7 @@ var Focus = (function () {
   var music = null;  // { soundtrack, breaks: 'pause' | 'keep' | 'playlist', breakList, keep: true }
   var log = [];
   var ours = false;          // the deck started what's playing (soundtrack or break playlist)
+  var blockSound = null;     // a Plan block's own soundtrack, while focusing on it
   var pausedByUs = false;    // the deck paused the music at the end of focus
   var statsKey = '', lastDrift = 0;
 
@@ -97,7 +98,7 @@ var Focus = (function () {
       timer = DeckTimer.pause(timer, now);
     } else {
       var starting = timer.phase === 'ready' || timer.phase === 'done' || timer.waiting;
-      if (timer.phase === 'done') timer = fromCfg();
+      if (timer.phase === 'done') { timer = fromCfg(); blockSound = null; }
       timer.label = cfg.label;
       timer = DeckTimer.start(timer, now);
       if (starting && timer.phase === 'focus') musicAtFocusStart();
@@ -111,6 +112,7 @@ var Focus = (function () {
     var s = DeckTimer.stop(timer, Date.now());
     if (s.event) addLog(s.event.focusMs, s.event.at);
     timer = fromCfg();
+    blockSound = null;
     save();
     render();
   }
@@ -134,11 +136,36 @@ var Focus = (function () {
     render();
   }
 
+  // Focus on a Plan block (or until a meeting): one countdown that ends when the block does, or
+  // when the first meeting inside it starts. b: { label, blockId, endsAt, until, soundtrack }
+  function startBlock(b) {
+    unlockAudio();
+    var now = Date.now();
+    if (DeckTimer.busy(timer)) {
+      var s = DeckTimer.stop(timer, now);
+      if (s.event) addLog(s.event.focusMs, s.event.at);
+    }
+    timer = DeckTimer.create({ kind: 'countdown', focusMs: Math.max(60000, b.endsAt - now), label: b.label, blockId: b.blockId, until: b.until || '' });
+    timer = DeckTimer.start(timer, now);
+    blockSound = b.soundtrack || null;
+    save();
+    musicAtFocusStart();
+    Shell.activity();
+    render();
+  }
+
+  // Focus time spent on a block so far, the running round included.
+  function focusedOn(blockId) {
+    var ms = DeckTimer.forBlock(log, blockId);
+    if (timer && timer.blockId === blockId) ms += DeckTimer.focused(timer, Date.now());
+    return ms;
+  }
+
   // ---- music ----------------------------------------------------------------
   function musicAtFocusStart() {
     var M = window.DeckMusic;
     if (!M) return;
-    var track = music.soundtrack;
+    var track = (timer && timer.blockId && blockSound) || music.soundtrack;
     var playing = M.playing();
     if (track) {
       if (M.context() === track.uri) { if (!playing) M.resume(); }
@@ -325,8 +352,8 @@ var Focus = (function () {
         (t.breakMs ? ' with ' + Math.round(t.breakMs / minute()) + ' min breaks' : '');
     } else if (t.kind === 'countdown') plan = duration(t.focusMs * 60000 / minute());
     else plan = 'Counts up until you stop it';
-    if (finish && t.phase !== 'done') plan += ' · done by ' + clockAt(finish);
-    if (t.until) plan += ' · ' + t.until;
+    if (t.until && t.phase !== 'done') plan += ' · ' + t.until;
+    else if (finish && t.phase !== 'done') plan += ' · done by ' + clockAt(finish);
     setText('f-plan', plan);
 
     var main = t.running ? 'Pause' : t.waiting ? 'Start' : t.phase === 'done' ? 'Again'
@@ -374,7 +401,9 @@ var Focus = (function () {
     setText('f-v-rounds', String(cfg.rounds));
     setText('f-v-timer', duration(cfg.timerMin * 60000));
     var label = $('f-label');
-    if (document.activeElement !== label && label.value !== cfg.label) label.value = cfg.label;
+    // While focusing on a Plan block, the block's name is the label.
+    var shown = timer.blockId && DeckTimer.busy(timer) ? timer.label : cfg.label;
+    if (document.activeElement !== label && label.value !== shown) label.value = shown;
   }
 
   function paintMusic() {
@@ -495,6 +524,10 @@ var Focus = (function () {
     render: render,
     chip: function () { return chipInfo(Date.now()); },
     busy: function () { return DeckTimer.busy(timer); },
-    running: function () { return !!timer && timer.running; }
+    running: function () { return !!timer && timer.running; },
+    startBlock: startBlock,
+    blockId: function () { return DeckTimer.busy(timer) ? timer.blockId : null; },
+    focusedOn: focusedOn,
+    todayMs: function () { return DeckTimer.today(log, Date.now()) + (timer && timer.phase === 'focus' ? DeckTimer.focused(timer, Date.now()) : 0); }
   };
 })();

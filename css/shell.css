@@ -74,16 +74,11 @@ body.in-mode .toast { bottom: 15vh; }
 .c-nothing .hero-buttons { -webkit-justify-content: center; justify-content: center; margin-top: 4vmin; }
 .c-nothing .hero-btn { height: 10vmin; padding: 0 5vmin; font-size: 3vmin; margin: 0 0.8vmin; }
 
-/* ---- Plan (until it's built) ---- */
-.plan-soon { max-width: 70vmin; text-align: center; }
-.plan-soon svg { width: 12vmin; height: 12vmin; fill: rgba(255, 255, 255, 0.35); margin: 0 auto; }
-.plan-soon h2 { font-size: 5vmin; margin: 3vmin 0 0; }
-.plan-soon p { font-size: 2.8vmin; line-height: 1.45; opacity: 0.6; margin: 2vmin 0 0; }
-
 /* ---- ambient clock: the timer and what's playing, under the date ---- */
 .clock-lines { margin-top: 3vmin; }
 .clock-line { font-size: 3vmin; margin-top: 1vmin; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 70vw; margin-left: auto; margin-right: auto; }
 .clock-timer { color: #ff9f85; font-variant-numeric: tabular-nums; }
+.clock-plan { color: #9ecbff; }
 
 /* ---- end of a timer phase: soft pulses of colour, seen without sound ---- */
 .flash {

@@ -28,8 +28,10 @@ test('styles use nothing missing from Safari 12.1', () => {
   assert.deepEqual(bad.filter((l) => !/grid/.test(l)), []);
 });
 
+// Google's client secret is typed in on the Mac, never written into the code (public repository).
 test('no secrets', () => {
-  assert.deepEqual(findAll(inDir('js', '.js'), [/client_?secret\s*[:=]/i]), []);
+  assert.deepEqual(findAll(inDir('js', '.js'), [/client_?secret\s*[:=]\s*['"]/i, /GOCSPX-/]), []);
+  assert.deepEqual(findAll(['js/config.js'], [/secret\s*:/i]), []);
 });
 
 test('the offline manifest matches the files (if not: node tools/stamp.js)', () => {

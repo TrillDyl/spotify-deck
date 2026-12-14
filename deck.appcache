@@ -1,5 +1,5 @@
 CACHE MANIFEST
-# Written by tools/stamp.js: e318b4a5e1
+# Written by tools/stamp.js: 582f37fdaa
 
 CACHE:
 ./
@@ -8,17 +8,23 @@ icon.png
 css/deck.css
 css/shell.css
 css/focus.css
+css/plan.css
 js/version.js
 js/config.js
 js/log.js
 js/auth.js
+js/google.js
 js/spotify.js
+js/gcal.js
 js/queue.js
 js/foryou.js
 js/browse.js
 js/timer.js
 js/shell.js
 js/focus.js
+js/plan-layout.js
+js/plan-store.js
+js/plan.js
 js/deck.js
 
 NETWORK:
