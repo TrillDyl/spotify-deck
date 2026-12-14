@@ -97,6 +97,7 @@ var Browse = (function () {
     if (!track || !track.uri) return;
     var listEl = $('picker-list');
     var job = { track: track, browse: !!fromBrowse, scroll: $('browse-list').scrollTop };
+    $('picker-title').textContent = 'Add to playlist';
     $('picker-song').textContent = track.name || '';
     api.fillList(listEl, [{ label: 'Loading…' }]);
     api.openSheet('picker');
@@ -117,6 +118,40 @@ var Browse = (function () {
           toggle(li, 'busy', false);
           api.actionError(err);
         });
+      });
+    }, function (err) {
+      if (picking !== job) return;
+      api.closeSheets();
+      api.actionError(err);
+    });
+  }
+
+  // Pick any playlist or remembered mix, for something else to play (Focus's soundtrack). current:
+  // { uri, name } or null; onPick gets { uri, name }, or null for None.
+  function choosePlaylist(title, current, onPick) {
+    var listEl = $('picker-list');
+    var job = { choosing: true };
+    $('picker-title').textContent = title;
+    $('picker-song').textContent = '';
+    api.fillList(listEl, [{ label: 'Loading…' }]);
+    api.openSheet('picker');
+    picking = job;
+    function mark(uri) { return current && current.uri === uri ? 'Chosen' : ''; }
+    loadPlaylists().then(function (all) {
+      if (picking !== job) return;
+      var rows = [{ label: 'None', note: current ? '' : 'Chosen', icon: ICON_FORGET, none: true }];
+      var mixes = ForYou.mixes();
+      if (mixes.length) rows.push({ label: 'Your mixes', cls: 'section', inert: true });
+      mixes.forEach(function (m) {
+        rows.push({ label: m.name || 'Mix', note: mark(m.uri), art: m.cover || m.songArt || '', pick: { uri: m.uri, name: m.name || 'Mix' } });
+      });
+      rows.push({ label: 'Your playlists', cls: 'section', inert: true });
+      all.forEach(function (pl) {
+        rows.push({ label: pl.name, note: mark(pl.uri) || noteFor(pl), art: coverOf(pl), pick: { uri: pl.uri, name: pl.name } });
+      });
+      api.fillList(listEl, rows, function (row) {
+        api.closeSheets();
+        onPick(row.none ? null : row.pick);
       });
     }, function (err) {
       if (picking !== job) return;
@@ -742,11 +777,13 @@ var Browse = (function () {
       api.toast('Playing ' + label);
       api.afterAction();
     }
-    go(state.deviceId).then(done, function (err) {
+    return go(state.deviceId).then(done, function (err) {
       if (!api.isNoDevice(err)) return fail(err);
-      api.openDevices(function (device) {
-        api.useDevice(device.id);
-        go(device.id).then(done, fail);
+      return new Promise(function (resolve) {
+        api.openDevices(function (device) {
+          api.useDevice(device.id);
+          go(device.id).then(done, fail).then(resolve);
+        });
       });
     });
   }
@@ -811,6 +848,9 @@ var Browse = (function () {
     init: init,
     open: function () { open(null); },
     openPicker: openPicker,
+    choosePlaylist: choosePlaylist,
+    // Play { context_uri } or { uris } on the last device seen (asking which, if it's gone).
+    play: function (body, label, shuffle) { return startPlayback(body, label, shuffle); },
     onClose: onClose,
     _pickOthers: pickOthers  // for the tests
   };

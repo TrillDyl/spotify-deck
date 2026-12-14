@@ -1,0 +1,137 @@
+/* Focus mode: the disc on the left, the session on the right. Colours follow the phase.
+   The disc's moving parts only use transform and opacity (the A7 repaints nothing else). */
+#focus { --c: #ff7a59; }
+#focus[data-phase="break"] { --c: #34d399; }
+#focus[data-phase="longBreak"] { --c: #60a5fa; }
+#focus[data-phase="done"] { --c: #fbbf24; }
+#focus[data-kind="stopwatch"] { --c: #a78bfa; }
+
+.f-wrap {
+  width: 100%; height: 100%; padding: 12vmin 5vmin 13vmin;
+  display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+  -webkit-justify-content: center; justify-content: center;
+  transition: -webkit-transform 50s linear; transition: transform 50s linear;
+}
+.f-col { -webkit-flex: none; flex: none; text-align: center; }
+
+/* ---- the disc ---- */
+.f-dial { position: relative; width: 52vmin; height: 52vmin; }
+.f-disc { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 50%; background: rgba(255, 255, 255, 0.07); transition: opacity 0.4s; }
+.f-half { position: absolute; top: 0; width: 50%; height: 100%; overflow: hidden; }
+.f-half-r { left: 50%; }
+.f-half-l { left: 0; width: calc(50% + 1px); }  /* overlaps the right half by a pixel, so no seam shows */
+.f-half i {
+  display: block; width: 100%; height: 100%; background: #ff7a59; background: var(--c);
+  transition: -webkit-transform 1s linear; transition: transform 1s linear;
+}
+.f-half-r i { border-radius: 0 26vmin 26vmin 0; -webkit-transform-origin: 0 50%; transform-origin: 0 50%; }
+.f-half-l i { border-radius: 26vmin 0 0 26vmin; -webkit-transform-origin: 100% 50%; transform-origin: 100% 50%; }
+#focus:not(.is-running) .f-disc { opacity: 0.5; }
+.disc-empty .f-half { visibility: hidden; }
+.f-hub {
+  position: absolute; top: 50%; left: 50%; width: 39vmin; height: 39vmin; margin: -19.5vmin 0 0 -19.5vmin;
+  border-radius: 50%; background: #121216; box-shadow: 0 0 0 0.4vmin rgba(0, 0, 0, 0.3);
+  display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column;
+  -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center;
+}
+.f-phase { font-size: 2.5vmin; font-weight: 700; letter-spacing: 0.3vmin; text-transform: uppercase; color: #ff7a59; color: var(--c); }
+.f-time { font-size: 10.5vmin; font-weight: 200; line-height: 1.1; margin-top: 0.6vmin; font-variant-numeric: tabular-nums; }
+.f-ends { font-size: 2.5vmin; opacity: 0.55; min-height: 3vmin; }
+
+/* ---- today ---- */
+.f-stats {
+  margin-top: 3.4vmin;
+  display: -webkit-flex; display: flex; -webkit-align-items: flex-end; align-items: flex-end;
+  -webkit-justify-content: center; justify-content: center;
+}
+.f-today { text-align: left; margin-right: 4vmin; }
+.f-stats-name { display: block; font-size: 2vmin; opacity: 0.5; }
+.f-today b { font-size: 3.4vmin; font-weight: 600; }
+.f-bars { display: -webkit-flex; display: flex; -webkit-align-items: flex-end; align-items: flex-end; }
+.f-bar { width: 3.2vmin; margin-left: 1vmin; text-align: center; }
+.f-bar i {
+  display: block; height: 6vmin; border-radius: 0.6vmin; background: rgba(255, 255, 255, 0.28);
+  -webkit-transform-origin: 50% 100%; transform-origin: 50% 100%;
+}
+.f-bar.today i { background: #ff7a59; background: var(--c); }
+.f-bar span { display: block; font-size: 1.7vmin; opacity: 0.45; margin-top: 0.6vmin; }
+
+/* ---- the session ---- */
+.f-side { -webkit-flex: none; flex: none; width: 56vmin; margin-left: 6vmin; }
+.f-label {
+  display: block; width: 100%; height: 8vmin; padding: 0; margin: 0;
+  font: inherit; font-size: 22px; font-weight: 600; color: #fff;
+  background: none; border: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.16); border-radius: 0;
+  outline: none; -webkit-appearance: none; -webkit-user-select: text; user-select: text;
+}
+.f-label::-webkit-input-placeholder { color: rgba(255, 255, 255, 0.35); font-weight: 400; }
+.f-rounds { margin-top: 2.4vmin; min-height: 2vmin; }
+.f-rounds i {
+  display: inline-block; width: 2vmin; height: 2vmin; margin-right: 1.2vmin; border-radius: 50%;
+  box-shadow: inset 0 0 0 0.35vmin rgba(255, 255, 255, 0.3);
+}
+.f-rounds i.done { background: #ff7a59; background: var(--c); box-shadow: none; }
+.f-rounds i.now { box-shadow: inset 0 0 0 0.35vmin #ff7a59; box-shadow: inset 0 0 0 0.35vmin var(--c); }
+.f-plan { font-size: 2.5vmin; opacity: 0.6; margin-top: 1.2vmin; line-height: 1.4; }
+
+.f-setup { margin-top: 3vmin; }
+.is-started .f-setup { display: none; }
+.f-seg { margin-top: 1.4vmin; }
+.f-seg button { -webkit-flex: 1; flex: 1; padding: 1.8vmin 0; font-size: 2.5vmin; }
+.f-for-cycles, .f-for-countdown { display: none; }
+#focus[data-kind="cycles"] .f-for-cycles, #focus[data-kind="countdown"] .f-for-countdown { display: block; }
+.f-steppers { display: -webkit-flex; display: flex; margin-top: 1.4vmin; }
+.f-step {
+  -webkit-flex: 1; flex: 1; min-width: 0; padding: 1.2vmin 1vmin 1.2vmin; border-radius: 1.4vmin; background: rgba(255, 255, 255, 0.06);
+  display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap;
+  -webkit-align-items: center; align-items: center; -webkit-justify-content: space-between; justify-content: space-between;
+}
+.f-step + .f-step { margin-left: 1.2vmin; }
+.f-step-name { width: 100%; font-size: 1.9vmin; opacity: 0.5; margin-bottom: 0.8vmin; text-align: center; }
+.f-step b { -webkit-flex: 1; flex: 1; min-width: 0; text-align: center; font-size: 3vmin; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.f-step button {
+  width: 5.8vmin; height: 5.8vmin; border-radius: 50%; background: rgba(255, 255, 255, 0.1);
+  font-size: 3.6vmin; line-height: 1; -webkit-flex: none; flex: none;
+}
+.f-step button:active { background: rgba(255, 255, 255, 0.25); }
+
+.f-controls { margin-top: 3.4vmin; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+.f-btn { -webkit-flex: none; flex: none; height: 10.4vmin; border-radius: 999px; }
+.f-btn + .f-btn { margin-left: 1.4vmin; }
+.f-main {
+  -webkit-flex: 1; flex: 1; min-width: 0; padding: 0 3vmin; font-size: 3.4vmin; font-weight: 700; white-space: nowrap;
+  background: #ff7a59; background: var(--c); color: #111;
+}
+.f-main:active { opacity: 0.75; }
+.f-icon {
+  width: 10.4vmin; background: rgba(255, 255, 255, 0.1);
+  display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+  -webkit-justify-content: center; justify-content: center;
+}
+.f-icon svg { width: 4.6vmin; height: 4.6vmin; fill: currentColor; }
+.f-icon:active { background: rgba(255, 255, 255, 0.25); }
+.f-text { font-size: 3vmin; font-weight: 700; }
+
+.f-row-btn {
+  width: 100%; margin-top: 3vmin; padding: 2vmin 2vmin; border-radius: 1.4vmin; background: rgba(255, 255, 255, 0.06);
+  display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; text-align: left;
+}
+.f-row-btn:active { background: rgba(255, 255, 255, 0.14); }
+.f-row-btn svg { width: 3.4vmin; height: 3.4vmin; fill: currentColor; opacity: 0.7; -webkit-flex: none; flex: none; }
+.f-row-name { font-size: 2.5vmin; font-weight: 600; margin-left: 1.6vmin; -webkit-flex: none; flex: none; }
+.f-row-val { font-size: 2.3vmin; opacity: 0.55; margin-left: 2vmin; min-width: 0; -webkit-flex: 1; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+.f-chev { margin-left: 0.6vmin; }
+
+/* The Focus music sheet */
+.f-pick {
+  display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between;
+  text-align: left;
+}
+.f-pick-val { opacity: 0.55; margin-left: 2vmin; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.f-help { margin: 1vmin 0 1.5vmin; }
+
+/* Portrait: the disc above the session */
+@media (orientation: portrait) {
+  .f-wrap { -webkit-flex-direction: column; flex-direction: column; }
+  .f-side { margin: 5vmin 0 0; width: 76vmin; }
+}

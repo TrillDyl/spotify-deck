@@ -12,10 +12,12 @@
   <!-- The login lives in this page's storage, so only run our own scripts (and the QR code maker)
        and only talk to Spotify. -->
   <meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com; connect-src 'self' https://api.spotify.com https://accounts.spotify.com https://open.spotify.com; object-src 'none'; base-uri 'self'; form-action 'none'">
-  <title>Spotify Deck</title>
+  <title>Deck</title>
   <link rel="apple-touch-icon" href="icon.png">
   <link rel="icon" href="icon.png">
   <link rel="stylesheet" href="css/deck.css">
+  <link rel="stylesheet" href="css/shell.css">
+  <link rel="stylesheet" href="css/focus.css">
 </head>
 <body>
   <!-- Album-art background: two tiny canvases, scaled up and crossfaded -->
@@ -41,14 +43,114 @@
   <!-- Now playing: the layout template below is stamped in here -->
   <main id="deck" class="screen hidden"></main>
 
-  <!-- Idle clock when nothing is playing; drifts to avoid burn-in -->
+  <!-- Ambient: a clock with the timer and what's playing, when nobody's using the deck
+       (js/shell.js). Drifts to avoid burn-in. Tap to go back. -->
   <section id="idle" class="screen hidden">
     <div id="clock" class="clock">
       <div id="clock-time" class="clock-time"></div>
       <div id="clock-date" class="clock-date"></div>
+      <div id="clock-lines" class="clock-lines"></div>
       <div id="clock-note" class="clock-note"></div>
     </div>
   </section>
+
+  <!-- Plan: time blocking on Google Calendar (not built yet: see docs/google-setup.md) -->
+  <section id="plan" class="screen mode-screen hidden">
+    <div class="plan-soon">
+      <svg viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zM7 12h5v5H7z"/></svg>
+      <h2>Plan is on its way</h2>
+      <p>Time blocks from your Google Calendar will live here, with meetings drawn on top of the
+        blocks they fall in. Google needs a one-time setup first.</p>
+    </div>
+  </section>
+
+  <!-- Focus: the timer (js/focus.js, rules in js/timer.js) -->
+  <section id="focus" class="screen mode-screen hidden" data-phase="ready" data-kind="cycles">
+    <div id="f-wrap" class="f-wrap">
+      <div class="f-col">
+        <div class="f-dial">
+          <div class="f-disc">
+            <div class="f-half f-half-r"><i id="f-right"></i></div>
+            <div class="f-half f-half-l"><i id="f-left"></i></div>
+          </div>
+          <div class="f-hub">
+            <div id="f-phase" class="f-phase"></div>
+            <div id="f-time" class="f-time"></div>
+            <div id="f-ends" class="f-ends"></div>
+          </div>
+        </div>
+        <div class="f-stats">
+          <div class="f-today"><span class="f-stats-name">Focused today</span><b id="f-today"></b></div>
+          <div id="f-bars" class="f-bars"></div>
+        </div>
+      </div>
+
+      <div class="f-side">
+        <form id="f-label-form" class="f-label-form" action="#">
+          <input id="f-label" class="f-label" type="text" placeholder="What are you working on?" maxlength="80"
+            autocomplete="off" autocorrect="off" spellcheck="false">
+        </form>
+        <div id="f-rounds" class="f-rounds"></div>
+        <div id="f-plan" class="f-plan"></div>
+
+        <div class="f-setup">
+          <div class="seg f-seg">
+            <button data-fkind="cycles">Cycles</button><button data-fkind="countdown">Timer</button><button data-fkind="stopwatch">Stopwatch</button>
+          </div>
+          <div class="f-for-cycles">
+            <div class="seg f-seg">
+              <button data-fpreset="p25">25 / 5</button><button data-fpreset="p50">50 / 10</button><button data-fpreset="p90">90 / 20</button>
+            </div>
+            <div class="f-steppers">
+              <div class="f-step"><span class="f-step-name">Focus, min</span><button data-fstep="focusMin:-5">−</button><b id="f-v-focus"></b><button data-fstep="focusMin:5">+</button></div>
+              <div class="f-step"><span class="f-step-name">Break, min</span><button data-fstep="breakMin:-1">−</button><b id="f-v-break"></b><button data-fstep="breakMin:1">+</button></div>
+              <div class="f-step"><span class="f-step-name">Rounds</span><button data-fstep="rounds:-1">−</button><b id="f-v-rounds"></b><button data-fstep="rounds:1">+</button></div>
+            </div>
+          </div>
+          <div class="f-for-countdown">
+            <div class="seg f-seg">
+              <button data-fmins="5">5 min</button><button data-fmins="15">15 min</button><button data-fmins="30">30 min</button><button data-fmins="60">1 h</button>
+            </div>
+            <div class="f-steppers">
+              <div class="f-step"><span class="f-step-name">Length</span><button data-fstep="timerMin:-5">−</button><b id="f-v-timer"></b><button data-fstep="timerMin:5">+</button></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="f-controls">
+          <button id="f-stop" class="f-btn f-icon" aria-label="Stop"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button>
+          <button id="f-main" class="f-btn f-main">Start</button>
+          <button id="f-plus" class="f-btn f-icon f-text" aria-label="Five more minutes">+5</button>
+          <button id="f-skip" class="f-btn f-icon" aria-label="Skip to the next phase"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
+        </div>
+
+        <button id="f-musicbtn" class="f-row-btn">
+          <svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+          <span class="f-row-name">Music</span><span id="f-musicsum" class="f-row-val"></span>
+          <svg class="f-chev" viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Music · Plan · Focus, and chips showing the other modes (js/shell.js) -->
+  <nav id="modes" class="modes hidden">
+    <button data-mode="music"><svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>Music</button>
+    <button data-mode="plan"><svg viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zM7 12h5v5H7z"/></svg>Plan</button>
+    <button data-mode="focus"><svg viewBox="0 0 24 24"><path d="M15 1H9v2h6V1zm-4 13h2V8h-2v6zm8.03-6.61l1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42C16.07 4.74 14.12 4 12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9 9-4.03 9-9c0-2.12-.74-4.07-1.97-5.61zM12 20c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg>Focus</button>
+  </nav>
+  <div id="chips" class="chips hidden">
+    <button id="chip-timer" class="chip chip-timer hidden" data-phase="focus"><i class="chip-dot"></i><span id="chip-timer-label" class="chip-sub"></span><b id="chip-timer-time"></b></button>
+    <div id="chip-music" class="chip chip-music hidden">
+      <img id="chip-art" class="chip-art" alt="">
+      <span class="chip-text"><b id="chip-title"></b><span id="chip-artist" class="chip-sub"></span></span>
+      <button id="chip-play" class="chip-play" aria-label="Play or pause">
+        <svg class="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        <svg class="i-pause" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+      </button>
+    </div>
+  </div>
+  <div id="flash" class="flash"></div>
 
   <!-- Screen dim (set in settings) -->
   <div id="dim" class="dim"></div>
@@ -59,7 +161,7 @@
 
   <div id="picker" class="sheet hidden">
     <div class="sheet-header">
-      <span class="sheet-title">Add to playlist<span id="picker-song" class="sheet-sub"></span></span>
+      <span class="sheet-title"><span id="picker-title">Add to playlist</span><span id="picker-song" class="sheet-sub"></span></span>
       <button class="ctl sheet-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
     </div>
     <ul id="picker-list" class="sheet-list scroll"></ul>
@@ -134,6 +236,28 @@
     </div>
   </div>
 
+  <!-- Focus: what music does with the timer (js/focus.js) -->
+  <div id="fmusic" class="sheet hidden">
+    <div class="sheet-header">
+      <span>Focus music</span>
+      <button class="ctl sheet-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+    </div>
+    <div class="sheet-body scroll">
+      <button id="f-soundbtn" class="wide-btn f-pick"><span>Soundtrack</span><span id="f-sound" class="f-pick-val"></span></button>
+      <p class="fine f-help">Plays when focus starts.</p>
+      <div class="row">
+        <span class="row-label">Breaks</span>
+        <span class="seg"><button data-fbreaks="pause">Pause</button><button data-fbreaks="keep">Keep playing</button><button data-fbreaks="playlist">Playlist</button></span>
+      </div>
+      <button id="f-breakbtn" class="wide-btn f-pick"><span>Break playlist</span><span id="f-breaklist" class="f-pick-val"></span></button>
+      <div class="row">
+        <span class="row-label">If music's already playing</span>
+        <span class="seg"><button data-fkeep="keep">Keep it</button><button data-fkeep="switch">Switch</button></span>
+      </div>
+      <p class="fine">When focus ends, the music fades out before it pauses or changes.</p>
+    </div>
+  </div>
+
   <!-- What went wrong lately: the iPad has no console -->
   <div id="diag" class="sheet hidden">
     <div class="sheet-header">
@@ -163,6 +287,14 @@
        Responsive, blurred album-art background. Up next opens with the queue button. -->
   <template id="tpl-classic">
     <div class="theme t-classic">
+      <div class="c-nothing">
+        <div class="c-nothing-title">Nothing playing</div>
+        <div class="c-nothing-sub">Start something here, or play on your Mac or phone and it shows up.</div>
+        <div class="hero-buttons">
+          <button class="hero-btn main" data-action="browse">Browse</button>
+          <button class="hero-btn" data-action="devices">Play on…</button>
+        </div>
+      </div>
       <img class="art" data-art alt="">
       <div class="meta">
         <div class="title" data-t="title"></div>
@@ -214,6 +346,9 @@
   <script src="js/queue.js"></script>
   <script src="js/foryou.js"></script>
   <script src="js/browse.js"></script>
+  <script src="js/timer.js"></script>
+  <script src="js/shell.js"></script>
+  <script src="js/focus.js"></script>
   <script src="js/deck.js"></script>
 </body>
 </html>

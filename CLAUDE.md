@@ -1,9 +1,68 @@
-# Spotify Deck
+# Deck (was Spotify Deck)
 
-A full-screen "now playing" deck for an old iPad. It shows whatever Spotify is playing on
-Dylan's laptop or phone and lets him control it from the iPad. No Bluetooth and no Spotify
-app on the iPad: it's a web page that talks to the Spotify Web API, saved to the iPad's
-Home Screen and later hard-locked as a kiosk.
+A full-screen desk station for an old iPad, with three modes that work on their own and together:
+- **Music**: shows whatever Spotify is playing on Dylan's laptop or phone and controls it.
+- **Plan**: time blocking on Google Calendar. Not built yet; see "Plan" below.
+- **Focus**: a focus timer that drives the music.
+
+No Bluetooth and no Spotify app on the iPad: it's a web page that talks to the Spotify Web API (and
+soon Google Calendar), saved to the iPad's Home Screen and later hard-locked as a kiosk.
+
+## Modes (js/shell.js)
+- A pill at the bottom switches Music · Plan · Focus. It fades after 8 s untouched, and the
+  choice is kept per device (`deck.mode`). There's no swipe between modes, because it would fight
+  timeline drags and scrolling lists.
+- **Chips** (top right) show the other modes: a timer chip outside Focus, a now-playing chip
+  (art, title, play/pause) outside Music. Tap one to jump there.
+- **Ambient** replaces the old idle clock. After `IDLE_AFTER_PAUSE_MS` with no touches and nothing
+  happening, it shows a drifting clock with the timer and the song under the date. It doesn't take
+  over while the mode is busy (music playing in Music, a timer running in Focus, a sheet open). Tap
+  it to go back. Music starting wakes it only when the mode is Music.
+- Music with nothing playing shows "Nothing playing" with Browse and Play on…, not the clock.
+- The other modes reach the music through `window.DeckMusic` (in `js/deck.js`): `playing`,
+  `context`, `toggle`, `resume`, `playContext(uri, name)`, `fadeOut(next)`.
+
+## Focus (js/focus.js, rules in js/timer.js)
+- Kinds: **Cycles** (focus and break rounds; presets 25/5, 50/10 and 90/20, plus steppers; a long break
+  of 3× the break every 4 rounds when there are 4 or more), **Timer** (one countdown) and
+  **Stopwatch**. After a break, the next focus round waits for a tap.
+- A Time Timer-style disc: the coloured part is what's left, clockwise from 12. It's two
+  half-discs turned with `transform`. Colours: focus coral, break green, long break blue, stopwatch
+  violet, done gold.
+- The timer is a plain object in `deck.timer`, worked out from timestamps, so it survives the daily
+  reload. Phase ends found after a reload (over 90 s old) are logged silently. The daily restart
+  never runs while a timer is busy.
+- End of a phase: a chime made with Web Audio (unlocked by every tap on the Focus screen, because
+  of WebKit bug 190410) and three pulses of colour.
+- **Focus log** `deck.focusLog`: `{ at, ms, label, blockId }`, kept 90 days. It shows today's total
+  and the last 7 days.
+- **Music** (Focus → Music sheet, `deck.focusMusic`):
+  - **Soundtrack:** any playlist or remembered mix, played when focus starts (or "Keep it", if
+    other music is already playing).
+  - **When focus ends:** a fade over about 4 s (3 volume steps, one command at a time), then by the
+    Breaks setting it pauses, keeps playing, or plays a break playlist. The volume is put back.
+  - **The next round** brings the soundtrack back.
+- `tests/mock.html?fast` makes a timer minute last a second.
+
+## Plan (Google Calendar time blocking): not built yet
+Setup is in `docs/google-setup.md`. The design, agreed with Dylan:
+- Blocks live in a "Deck" calendar in Dylan's Google account. Other calendars show read-only.
+- **Overlap rule (Dylan's requirement):** a meeting inside a bigger block (e.g. Deep work) is
+  drawn **on top of** the block, inset a little. Items are never placed side by side in columns.
+- Login: a Google OAuth client of type **Web application** (project `calendar-api-for-deck`), with
+  PKCE and the redirect URIs `http://127.0.0.1:8888/` and `http://127.0.0.1:8888/tools/google-check.html`.
+  Only the Mac logs in; the QR pairing carries the Google token too. The consent screen must be
+  **In production**, or refresh tokens die after 7 days.
+- **Google requires the client secret** on every code exchange and refresh ("client_secret is
+  missing", checked Dec 14, 2026). It must **never be committed** (public repo; the "no secrets" test
+  guards js/). The Mac asks for it once, keeps it in localStorage, and the pairing QR carries it to
+  the iPad.
+- Google's token endpoint allows CORS (a fetch from http://127.0.0.1:8888 read its answer, Dec 14,
+  2026). Not yet checked from the GitHub Pages origin, whose CSP must add `https://oauth2.googleapis.com`
+  and `https://www.googleapis.com`.
+- **Gate:** `tools/google-check.html` checks that a page can refresh a Google login without a
+  server (CORS, and whether a secret is needed). Nothing for Plan gets built until Dylan has run
+  it and the result is known.
 
 ## What it must do
 - Show what's playing on **any** of the account's devices (Mac, iPhone, speakers): large album
@@ -17,7 +76,7 @@ Home Screen and later hard-locked as a kiosk.
   is saved per device
 - Shuffle and repeat buttons, and tapping "Playing on…" opens the device picker. For episodes,
   previous and next become −15 s and +30 s
-- **Browse**: a sheet (button on the now-playing screen, or tap the idle clock) listing all the user's
+- **Browse**: a sheet (button on the now-playing screen, or Browse under "Nothing playing") listing all the user's
   playlists with covers (their own and public ones they've saved, refetched each time it opens), with
   a search box on top for songs, artists and albums (one artist and up to three albums: above the songs
   if they match what was typed, otherwise below; tap to play). Tap a playlist to open it: Play, Shuffle, and (if the user owns it or
@@ -32,7 +91,7 @@ Home Screen and later hard-locked as a kiosk.
   them by `context_uri`
 - **New playlist**: from Browse (opens it, empty) or from the picker (adds the song). Private
 - Update on its own when the track changes, with no user action
-- Idle state when nothing is playing: a dimmed clock, never a blank page or an error
+- When nobody's using it: the ambient clock (see Modes), never a blank page or an error
 
 ## Kiosk requirements (this runs unattended on a locked iPad)
 - Log in once, then refresh tokens silently. It must **never** fall back to a login
@@ -48,7 +107,7 @@ Home Screen and later hard-locked as a kiosk.
 - Start and reload without a network (`deck.appcache`). Never call `location.reload()` directly: use
   `safeReload()`, because a failed reload leaves an error page nobody can close
 - Never open Spotify's login page on iOS: it can't run there and there's no way back
-- Avoid burn-in: drift the idle clock's position slowly
+- Avoid burn-in: drift the ambient clock's position slowly (and Focus's layout while a timer runs)
 
 ## Hardware and platform
 - **Target device:** iPad mini 2 on **iOS 12.5.8**, the last iOS it can run, so this is
@@ -169,7 +228,7 @@ playlist-modify-public user-library-read user-library-modify user-top-read user-
 
 ## Layout
 ```
-index.html          single page: idle clock, sheets, hidden settings, and the layout <template>
+index.html          single page: modes, ambient clock, sheets, hidden settings, the layout <template>
 css/deck.css        all styles
 js/version.js       written by tools/stamp.js
 js/config.js        CLIENT_ID, polling and timeout settings (edit this)
@@ -179,11 +238,17 @@ js/spotify.js       thin API wrapper: auth headers, 401 retry, 429 backoff
 js/queue.js         Up next: parsing it and hiding removed songs
 js/foryou.js        For you's data: remembered mixes, top songs and artists, recent plays
 js/browse.js        Browse, For you, a playlist's songs, search, the picker, new playlists
-js/deck.js          polling loop, layout, controls, sheets, long-press settings, diagnostics
+js/timer.js         focus timer rules and the focus log (pure, tested)
+js/shell.js         modes, the Music · Plan · Focus switch, chips, ambient clock
+js/focus.js         Focus mode: timer screen, chime, music links
+js/deck.js          Music mode and the core: boot, polling, controls, sheets, settings, DeckMusic
+css/shell.css       the switch, chips, ambient lines, flash, "nothing playing", Plan placeholder
+css/focus.css       Focus mode
 deck.appcache       files the iPad keeps for offline use; written by tools/stamp.js
 tools/stamp.js      run before committing a change to the deck
 tests/              node --test tests/*.test.js; mock.html is the deck with a fake Spotify
-docs/               setup and lockdown guides for Dylan
+docs/               setup and lockdown guides for Dylan (google-setup.md for Plan)
+tools/google-check.html  one-off check that Google login can refresh without a server
 serve.sh            local static server on 127.0.0.1:8888
 ```
 
@@ -210,6 +275,11 @@ checking on the iPad with real playback.
    (the "blur" is a 10×10 canvas scaled up, which is far cheaper than a CSS blur on the A7)
 5. [ ] Deploy to GitHub Pages, add that redirect URI, and test on the real iPad
 6. [ ] Kiosk hardening (see requirements above), then lock down with Guided Access
+7. [x] Modes shell (Music · Plan · Focus, chips, ambient) and Focus mode (Dec 2026). Passes against
+   `tests/mock.html`. The chime still needs checking on the iPad after a long wait
+8. [ ] Google gate: Dylan runs `tools/google-check.html` (docs/google-setup.md)
+9. [ ] Plan: Google login and sync, the day / 3-day / week timeline, blocks, touch create/move/resize
+10. [ ] Tie-ins: Focus on a block (ends early at a meeting inside it), next-up nudges, focus minutes on blocks
 
 ## Working with Dylan
 - He'll test on the real iPad. Big, obvious touch targets matter more than density.

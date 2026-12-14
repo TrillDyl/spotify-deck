@@ -1,7 +1,8 @@
-# Spotify Deck
+# Deck
 
-A full-screen Spotify "now playing" deck for an old iPad. It shows and controls whatever's
-playing on your laptop or phone, with no Bluetooth needed.
+A full-screen desk station for an old iPad: **Music** shows and controls whatever Spotify is
+playing on your laptop or phone (no Bluetooth needed), **Focus** is a focus timer that drives the
+music, and **Plan** (coming) is time blocking on Google Calendar.
 
 ## Quick start
 1. Create the Spotify developer app: follow `docs/spotify-setup.md` (about 2 minutes).
@@ -13,6 +14,7 @@ playing on your laptop or phone, with no Bluetooth needed.
 ## Working on it
 - Tests: `node --test tests/*.test.js` (no install needed). GitHub runs them on every push.
 - Try it without Spotify: `./serve.sh`, then http://127.0.0.1:8888/tests/mock.html
+  (add `?fast` to make a timer minute last a second)
 - Before committing a change to the deck, run `node tools/stamp.js`. The iPad keeps an offline copy
   and only fetches a new one when that stamp changes.
 

@@ -5,7 +5,9 @@
 //   MOCK.delay      ms before each answer
 //   ?ios            pretend to be the iPad
 //   ?dead           Spotify rejects the login
+//   ?fast           a timer minute lasts a second
 (function () {
+  if (/fast/.test(location.search)) window.DECK_FAST_MINUTE = 1000;
   if (/ios/.test(location.search)) {
     Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPad; CPU OS 12_5_8 like Mac OS X)' });
   }
@@ -77,6 +79,7 @@
       M.lastPlay = body;
       if (P) { P.is_playing = true; if (body) P.progress_ms = body.position_ms || 0; }
       if (P && body && body.uris) P.item = M.byUri(body.uris[(body.offset || {}).position || 0]) || P.item;
+      if (P && body && body.context_uri) { P.context = { uri: body.context_uri }; P.item = track(body.context_uri.length * 7 % 90); }
       return null;
     }
     if (path === '/me/player/next' || path === '/me/player/previous') { if (!M.stuckSong) P.item = path.slice(-4) === 'next' ? M.queue.shift() || P.item : track(0); P.progress_ms = 0; return null; }

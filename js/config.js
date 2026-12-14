@@ -28,5 +28,6 @@ var DECK_CONFIG = {
   POLL_STUCK_MS: 60000,                // a poll that takes this long is given up on
   SETTINGS_LONG_PRESS_MS: 2000,
   IDLE_AFTER_PAUSE_MS: 5 * 60 * 1000,  // paused this long → idle clock
-  SHEET_TIMEOUT_MS: 45000              // close an untouched picker or settings sheet
+  SHEET_TIMEOUT_MS: 45000,             // close an untouched picker or settings sheet
+  TIMER_MINUTE_MS: 60000               // a minute on the focus timer (tests/mock.html?fast makes it 1 s)
 };

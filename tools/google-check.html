@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<!-- A one-off check, run on the Mac at http://127.0.0.1:8888/tools/google-check.html, that a page
+     with no server can log in to Google Calendar and keep that login by refreshing it. The deck's
+     Calendar mode depends on it. See docs/google-setup.md. Not part of the deck or its offline copy. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <title>Google Calendar check</title>
+  <style>
+    body { font: 16px/1.5 -apple-system, Helvetica, Arial, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 20px; color: #111; }
+    input { font: inherit; width: 100%; padding: 8px; box-sizing: border-box; margin: 4px 0 12px; }
+    button { font: inherit; padding: 10px 18px; margin: 0 8px 8px 0; cursor: pointer; }
+    pre { background: #f4f4f4; padding: 12px; white-space: pre-wrap; word-break: break-all; }
+    .ok { color: #0a7d32; } .bad { color: #b00020; }
+  </style>
+</head>
+<body>
+  <h1>Google Calendar check</h1>
+  <p>Paste the Client ID and client secret of the Google OAuth client (the JSON file Google gave you
+    has both). Nothing here is saved beyond this tab, and the secret never goes into the project.</p>
+  <label>Client ID <input id="cid" autocomplete="off"></label>
+  <label>Client secret <input id="secret" type="password" autocomplete="off"></label>
+  <button id="login">1. Log in to Google</button>
+  <button id="refresh">2. Refresh the login</button>
+  <button id="calendars">3. List calendars and today's events</button>
+  <h2>Results</h2>
+  <pre id="out"></pre>
+
+<script>
+(function () {
+  var SCOPES = [
+    'https://www.googleapis.com/auth/calendar.app.created',
+    'https://www.googleapis.com/auth/calendar.events.readonly',
+    'https://www.googleapis.com/auth/calendar.calendarlist.readonly'
+  ];
+  var REDIRECT = location.origin + location.pathname;
+  var out = document.getElementById('out');
+  var S = window.sessionStorage;
+
+  function log(msg, cls) {
+    var line = document.createElement('div');
+    if (cls) line.className = cls;
+    line.textContent = msg;
+    out.appendChild(line);
+    S.setItem('gc.log', out.innerHTML);
+  }
+  function b64url(bytes) {
+    var s = '';
+    for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function form(params) {
+    return Object.keys(params).filter(function (k) { return params[k]; }).map(function (k) {
+      return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]);
+    }).join('&');
+  }
+  function token(params) {
+    params.client_id = S.getItem('gc.cid');
+    params.client_secret = S.getItem('gc.secret') || '';
+    return fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form(params)
+    }).then(function (res) {
+      return res.json().then(function (data) { return { status: res.status, data: data }; });
+    }, function (err) {
+      throw new Error('The browser blocked the request (most likely CORS): ' + err.message);
+    });
+  }
+
+  ['cid', 'secret'].forEach(function (id) {
+    var el = document.getElementById(id);
+    el.value = S.getItem('gc.' + id) || '';
+    el.addEventListener('input', function () { S.setItem('gc.' + id, el.value.trim()); });
+  });
+  out.innerHTML = S.getItem('gc.log') || '';
+
+  document.getElementById('login').addEventListener('click', function () {
+    if (!S.getItem('gc.cid')) { log('Paste the Client ID first.', 'bad'); return; }
+    var verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+    var state = b64url(crypto.getRandomValues(new Uint8Array(16)));
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)).then(function (hash) {
+      S.setItem('gc.verifier', verifier);
+      S.setItem('gc.state', state);
+      location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + form({
+        client_id: S.getItem('gc.cid'), redirect_uri: REDIRECT, response_type: 'code',
+        scope: SCOPES.join(' '), code_challenge: b64url(new Uint8Array(hash)), code_challenge_method: 'S256',
+        access_type: 'offline', prompt: 'consent', state: state
+      });
+    });
+  });
+
+  document.getElementById('refresh').addEventListener('click', function () {
+    var rt = S.getItem('gc.refresh');
+    if (!rt) { log('Log in first: there is no refresh token.', 'bad'); return; }
+    token({ grant_type: 'refresh_token', refresh_token: rt }).then(function (r) {
+      if (r.status === 200 && r.data.access_token) {
+        S.setItem('gc.access', r.data.access_token);
+        log('✓ Refresh worked from this page (CORS is allowed). New access token lasts ' + r.data.expires_in + ' s.' +
+          (r.data.refresh_token ? ' Google also sent a new refresh token.' : ''), 'ok');
+      } else {
+        log('✗ Refresh failed (' + r.status + '): ' + JSON.stringify(r.data), 'bad');
+      }
+    }).catch(function (e) { log('✗ ' + e.message, 'bad'); });
+  });
+
+  document.getElementById('calendars').addEventListener('click', function () {
+    var at = S.getItem('gc.access');
+    if (!at) { log('Log in first.', 'bad'); return; }
+    function get(path) {
+      return fetch('https://www.googleapis.com/calendar/v3' + path, { headers: { Authorization: 'Bearer ' + at } })
+        .then(function (res) { return res.json().then(function (d) { return { status: res.status, data: d }; }); });
+    }
+    get('/users/me/calendarList').then(function (r) {
+      if (r.status !== 200) { log('✗ Calendar list failed (' + r.status + '): ' + JSON.stringify(r.data), 'bad'); return; }
+      log('✓ ' + r.data.items.length + ' calendars: ' + r.data.items.map(function (c) { return c.summary; }).join(', '), 'ok');
+      var start = new Date(); start.setHours(0, 0, 0, 0);
+      var end = new Date(start.getTime() + 864e5);
+      return get('/calendars/primary/events?singleEvents=true&orderBy=startTime&timeMin=' +
+        encodeURIComponent(start.toISOString()) + '&timeMax=' + encodeURIComponent(end.toISOString())).then(function (e) {
+        if (e.status !== 200) { log('✗ Events failed (' + e.status + '): ' + JSON.stringify(e.data), 'bad'); return; }
+        log('✓ ' + e.data.items.length + ' events today in the main calendar.', 'ok');
+      });
+    }).catch(function (e) { log('✗ ' + e.message, 'bad'); });
+  });
+
+  // Back from Google's login page.
+  var q = new URLSearchParams(location.search);
+  if (q.get('error')) log('✗ Google said: ' + q.get('error'), 'bad');
+  if (q.get('code')) {
+    history.replaceState(null, '', REDIRECT);
+    if (q.get('state') !== S.getItem('gc.state')) { log('✗ The login answer didn’t match this tab. Try again.', 'bad'); return; }
+    token({ grant_type: 'authorization_code', code: q.get('code'), code_verifier: S.getItem('gc.verifier'), redirect_uri: REDIRECT })
+      .then(function (r) {
+        if (r.status !== 200) {
+          log('✗ Login exchange failed (' + r.status + '): ' + JSON.stringify(r.data) +
+            (/secret/i.test(JSON.stringify(r.data)) ? '  → Google wants the client secret. Paste it and log in again.' : ''), 'bad');
+          return;
+        }
+        S.setItem('gc.access', r.data.access_token);
+        if (r.data.refresh_token) S.setItem('gc.refresh', r.data.refresh_token);
+        log('✓ Logged in' + (S.getItem('gc.secret') ? ' (with the secret)' : ' without a secret') + '. ' +
+          (r.data.refresh_token ? 'Got a refresh token.' : 'No refresh token came back!') +
+          ' Scopes granted: ' + r.data.scope, r.data.refresh_token ? 'ok' : 'bad');
+      }).catch(function (e) { log('✗ ' + e.message, 'bad'); });
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,5 +1,7 @@
-// UI: boot, polling loop, layout, controls, sheets (devices, settings, diagnostics), idle clock.
-// Browse, the playlist picker and new playlists are in js/browse.js.
+// The Music mode and the deck's core: boot, the polling loop, the now-playing layout, controls,
+// sheets (devices, settings, diagnostics), pairing and reloading. Browse, the playlist picker and
+// new playlists are in js/browse.js. Which screen is up (Music, Plan, Focus, the ambient clock) is
+// js/shell.js's job; Focus is js/focus.js. They reach the music through window.DeckMusic (below).
 //
 // The layout is <template id="tpl-classic"> in index.html. Its markup names what it shows and
 // the engine fills it in:
@@ -17,7 +19,7 @@
 //   data-vol-control         drag sideways to change the volume
 //   data-seek-control        drag along it to move through the song (root gets can-seek, and
 //                            seeking while a finger is down)
-// The layout's root gets is-playing, is-liked, is-episode, is-shuffled, is-repeat-all, is-repeat-one,
+// The layout's root gets no-item (nothing playing), is-playing, is-liked, is-episode, is-shuffled, is-repeat-all, is-repeat-one,
 // can-shuffle, can-repeat, has-device, has-volume, has-queue, queue-open and can-seek.
 (function () {
   var C = DECK_CONFIG;
@@ -30,7 +32,6 @@
   var ON_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
 
   var state = {
-    view: null,          // 'login' | 'deck' | 'idle'
     item: null,          // current track or episode
     uri: null,
     art: { big: '', small: '' },
@@ -48,9 +49,7 @@
     progressMs: 0,
     durationMs: 0,
     progressAt: 0,       // Date.now() when progressMs was measured
-    pausedSince: 0,
     quietSince: 0,       // nothing playing and nobody touching since then: poll less
-    wokeAt: 0,           // last tap on the idle clock or a sheet
     endPolled: false,
     errors: 0,
     volume: null,        // 0–100, or null when the device can't change volume
@@ -76,12 +75,11 @@
   function list(root, sel) { return Array.prototype.slice.call(root.querySelectorAll(sel)); }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
 
-  function show(view) {
-    if (state.view === view) return;
-    state.view = view;
-    ['login', 'deck', 'idle'].forEach(function (s) { toggle($(s), 'hidden', s !== view); });
-    if (view === 'idle') { if (!pairing) closeSheets(); tickClock(true); }
-    if (view === 'deck') paint();
+  // Called by the shell when the screen changes.
+  function onView(view) {
+    if (view === 'ambient' && !pairing) closeSheets();
+    if (view === 'music') paint();
+    if (view === 'focus') Focus.render();
   }
 
   // ---- settings (stored per device) -----------------------------------------
@@ -194,8 +192,10 @@
   }
 
   function paint() {
-    if (!layout || state.view !== 'deck') return;
+    Shell.paintChips();
+    if (!layout || Shell.view() !== 'music') return;
     var root = layout.root;
+    toggle(root, 'no-item', !state.item);
     toggle(root, 'is-playing', state.playing);
     toggle(root, 'is-liked', state.liked);
     toggle(root, 'is-episode', isEpisode() && state.canSeek);
@@ -360,9 +360,10 @@
       state.uri = null;
       state.item = null;
       state.playing = false;
+      state.durationMs = 0;
       if (!state.quietSince) state.quietSince = now;
-      // A sheet someone is using stays up.
-      if (!openSheetId || state.view !== 'deck') show('idle');
+      Shell.music(false);
+      paint();
       return;
     }
 
@@ -395,21 +396,11 @@
     if (context) state.context = context;
     if (changed) newItem(item);
 
-    // Paused for a while: go to the idle clock so the screen doesn't burn in.
-    if (state.playing) {
-      state.pausedSince = state.quietSince = 0;
-      show('deck');
-    } else {
-      if (!state.quietSince) state.quietSince = now;
-      settle();
-    }
+    if (state.playing) state.quietSince = 0;
+    else if (!state.quietSince) state.quietSince = now;
+    // Paused for a while, the shell moves to the ambient clock so the screen doesn't burn in.
+    Shell.music(state.playing);
     paint();
-  }
-
-  function settle() {
-    if (!state.pausedSince) state.pausedSince = Date.now();
-    var since = Math.max(state.pausedSince, state.wokeAt);
-    show(Date.now() - since > C.IDLE_AFTER_PAUSE_MS ? 'idle' : 'deck');
   }
 
   function newItem(item) {
@@ -608,44 +599,22 @@
     img.src = url;
   }
 
-  // ---- clock and the 1-second tick ------------------------------------------
-  var lastMinute = -1, lastDrift = 0;
-  function tickClock(force) {
-    var now = new Date();
-    if (force || now.getMinutes() !== lastMinute) {
-      lastMinute = now.getMinutes();
-      $('clock-time').textContent = textFor('time');
-      $('clock-date').textContent = textFor('date');
-      $('clock-note').textContent = expiryNote();
-    }
-    // Drift a little every minute so no pixel stays lit in the same place.
-    if (force || Date.now() - lastDrift > 60000) {
-      lastDrift = Date.now();
-      var x = Math.round((Math.random() - 0.5) * window.innerWidth * 0.4);
-      var y = Math.round((Math.random() - 0.5) * window.innerHeight * 0.4);
-      var clock = $('clock');
-      clock.style.webkitTransform = clock.style.transform = 'translate(' + x + 'px,' + y + 'px)';
-    }
-  }
-
+  // ---- the 1-second tick -----------------------------------------------------
   function tick() {
+    var now = Date.now();
     watchPolling();
-    if (state.view === 'deck') {
+    if (Shell.view() === 'music') {
       paint();
       loadQueue();
       // Track just ended: ask Spotify what's next instead of waiting for the next poll.
       if (ratio() >= 1 && state.playing && !state.endPolled) { state.endPolled = true; pollSoon(600); }
     }
-    if (state.view === 'idle') {
-      tickClock(false);
-      // Restart once a day while idle to clear any memory buildup in old Safari, and to switch to
-      // a new version of the deck.
-      if (updateReady || Date.now() - BOOT_AT > DAY_MS) restartWhenIdle();
-    }
+    Focus.tick(now);
+    Shell.tick(now);
+    // Restart once a day while idle to clear any memory buildup in old Safari, and to switch to a
+    // new version of the deck. Never in the middle of a focus session.
+    if (Shell.view() === 'ambient' && !Focus.busy() && (updateReady || now - BOOT_AT > DAY_MS)) restartWhenIdle();
     checkForUpdate();
-    // A paused deck falls back to the idle clock even without a poll.
-    if (state.view === 'deck' && !state.playing && state.pausedSince &&
-        Date.now() - Math.max(state.pausedSince, state.wokeAt) > C.IDLE_AFTER_PAUSE_MS) show('idle');
   }
 
   // ---- offline copy and reloading -------------------------------------------
@@ -923,7 +892,7 @@
   // Nobody is around to close a forgotten sheet on a kiosk, so close it automatically.
   function bumpSheetTimer() {
     if (!openSheetId) return;
-    state.wokeAt = Date.now();  // the idle clock shouldn't close a sheet in use
+    Shell.activity();  // the ambient clock shouldn't close a sheet in use
     if (pairing) return;  // it has its own, longer limit
     clearTimeout(sheetTimer);
     sheetTimer = setTimeout(closeSheets, C.SHEET_TIMEOUT_MS);
@@ -1126,7 +1095,7 @@
     $('login-msg').textContent = message === undefined ? 'Spotify needs you to log in again.' : message;
     toggle($('login-btn'), 'hidden', ON_IOS);
     toggle($('login-hint'), 'hidden', !ON_IOS);
-    show('login');
+    Shell.show('login');
   }
 
   // ---- input ----------------------------------------------------------------
@@ -1180,12 +1149,8 @@
     });
     $('login-btn').addEventListener('click', function () { DeckAuth.login(); });
 
-    // Tapping the idle clock brings back a paused track, or opens Browse to start something.
-    $('idle').addEventListener('click', function () {
-      pollSoon(0);
-      if (state.uri) { state.wokeAt = Date.now(); show('deck'); }
-      else Browse.open();
-    });
+    $('idle').addEventListener('click', function () { pollSoon(0); });
+    $('chip-play').addEventListener('click', onPlayPause);
 
     $('scrim').addEventListener('click', closeSheets);
     list(document, '.sheet-close').forEach(function (b) { b.addEventListener('click', closeSheets); });
@@ -1206,6 +1171,62 @@
     $('logout-btn').addEventListener('click', onLogout);
     $('pair-btn').addEventListener('click', onSendLogin);
   }
+
+  // ---- for the other modes ----------------------------------------------------
+  // The ambient clock's lines under the date: the timer, then what's playing.
+  function ambientLines() {
+    var lines = [];
+    var t = Focus.chip();
+    if (t) lines.push({ kind: 'timer', text: t.label + ' · ' + t.time });
+    if (state.item && state.playing) lines.push({ kind: 'music', text: state.item.name + (textFor('artist') ? ' — ' + textFor('artist') : '') });
+    return lines;
+  }
+
+  function wait(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+
+  // Fade the music out over about 4 s, then pause it (next: null) or play something else
+  // (next: { uri, name }), and put the volume back. One command at a time: Spotify doesn't promise
+  // to keep their order.
+  var fading = false;
+  function fadeOut(next) {
+    if (fading) return;
+    fading = true;
+    var start = state.volume;
+    var steps = start === null ? [] : [0.6, 0.3, 0.1].map(function (f) { return Math.round(start * f); });
+    function hold() { state.volumeHoldUntil = Date.now() + 6000; }
+    function step(i) {
+      if (i >= steps.length) return Promise.resolve();
+      hold();
+      command();
+      return Spotify.setVolume(steps[i]).then(function () { return wait(1300); }).then(function () { return step(i + 1); });
+    }
+    step(0).catch(function () {}).then(function () {
+      hold();
+      if (next && next.uri) return Browse.play({ context_uri: next.uri }, next.name);
+      command();
+      state.playing = false;
+      state.playHoldUntil = Date.now() + 3000;
+      paint();
+      return Spotify.pause();
+    }).then(function () {
+      if (start === null) return;
+      command();
+      return Spotify.setVolume(start).then(function () { state.volume = start; });
+    }).catch(function () {}).then(function () {
+      fading = false;
+      state.volumeHoldUntil = 0;
+      afterAction();
+    });
+  }
+
+  var DeckMusic = {
+    playing: function () { return state.playing; },
+    context: function () { return state.context; },
+    toggle: onPlayPause,
+    resume: function () { if (!state.playing) onPlayPause(); },
+    playContext: function (uri, name) { return Browse.play({ context_uri: uri }, name); },
+    fadeOut: fadeOut
+  };
 
   function boot() {
     setupKioskGuards();
@@ -1232,6 +1253,26 @@
       useDevice: useDevice,
       progressMs: function () { return ratio() * state.durationMs; }
     });
+    window.DeckMusic = DeckMusic;
+    Shell.init({
+      idleMs: C.IDLE_AFTER_PAUSE_MS,
+      onView: onView,
+      note: expiryNote,
+      busy: function (view) {
+        if (openSheetId) return true;
+        if (view === 'music') return state.playing;
+        if (view === 'focus') return Focus.running();
+        return false;
+      },
+      chips: function () {
+        return {
+          timer: Focus.chip(),
+          music: state.item ? { title: state.item.name || '', artist: textFor('artist'), art: state.art.small, playing: state.playing } : null
+        };
+      },
+      ambientLines: ambientLines
+    });
+    Focus.init({ toast: toast, openSheet: openSheet });
     buildLayout();
     setInterval(tick, 1000);
 
@@ -1252,7 +1293,7 @@
       return DeckAuth.handleCallback().then(function (error) { return error || pairError; });
     }).then(function (error) {
       if (error || !DeckAuth.isLoggedIn()) return showLogin(error || '');
-      show('idle');
+      Shell.wake();
       poll();
     });
   }

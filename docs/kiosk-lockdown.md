@@ -48,7 +48,7 @@ The iPad has 1 GB of RAM, and anything running in the background slows the deck.
    - About every 6 months Spotify ends the login. The clock says so from two weeks before. Delete
      the Deck icon and repeat these steps.
    - Check it can start offline: wait a minute, turn on Airplane Mode, close Deck (double-click Home
-     and swipe it away) and open it again. The clock should appear. Turn Airplane Mode off again.
+     and swipe it away) and open it again. The deck should appear in the mode you last used. Turn Airplane Mode off again.
 2. Go to **Settings → Display & Brightness → Auto-Lock → Never**, and keep the iPad on its
    charger. With Auto-Lock on Never, a plugged-in iPad never sleeps.
 3. Go to **Settings → General → Accessibility → Guided Access** (on iOS 12 it's under General).
